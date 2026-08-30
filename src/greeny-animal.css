@@ -1,0 +1,631 @@
+.greus-cat { display: block; overflow: visible; max-width: 100%; }
+
+.greus-cat .ground-shadow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cat-shadow 5s ease-in-out infinite;
+}
+
+.greus-cat .rig-root {
+  transform-box: view-box;
+  transform-origin: var(--cat-anchor);
+  animation: cat-breathe 5s ease-in-out infinite;
+}
+
+.greus-cat .rig-part,
+.greus-cat .expression,
+.greus-cat .eye,
+.greus-cat .mouth,
+.greus-cat .effect {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform var(--cat-duration) var(--cat-ease),
+    opacity calc(var(--cat-duration) * .55) ease,
+    fill calc(var(--cat-duration) * .7) ease,
+    stroke calc(var(--cat-duration) * .7) ease;
+}
+
+.greus-cat .tail-base {
+  transition:
+    stroke-width calc(var(--cat-duration) * .9) var(--cat-ease),
+    stroke calc(var(--cat-duration) * .7) ease;
+}
+
+.greus-cat .rig-tail,
+.greus-cat .rig-body-ratio,
+.greus-cat .rig-body-pose,
+.greus-cat .rig-ear,
+.greus-cat .rig-leg,
+.greus-cat .rig-hand,
+.greus-cat .rig-face,
+.greus-cat .rig-whiskers {
+  transform-box: view-box;
+}
+
+.greus-cat .rig-body-ratio { transform-origin: 120px 211px; transform: scaleY(var(--cat-body-ratio)); }
+.greus-cat .rig-body-pose { transform-origin: 120px 211px; }
+.greus-cat .rig-tail { transform-origin: 174px 169px; animation: cat-tail 6.2s ease-in-out infinite; }
+.greus-cat .rig-ear-left { transform-origin: 86px 88px; }
+.greus-cat .rig-ear-right { transform-origin: 154px 88px; }
+.greus-cat .ear-inner {
+  transform-box: view-box;
+  transition: transform var(--cat-duration) var(--cat-ease);
+}
+.greus-cat .ear-inner-left { transform-origin: 88px 71px; }
+.greus-cat .ear-inner-right { transform-origin: 152px 71px; }
+.greus-cat .rig-leg-left { transform-origin: 96px 198px; }
+.greus-cat .rig-leg-right { transform-origin: 144px 198px; }
+.greus-cat .rig-hand-left { transform-origin: 67px 143px; }
+.greus-cat .rig-hand-right { transform-origin: 173px 143px; }
+.greus-cat .rig-face { transform-origin: 120px 128px; }
+.greus-cat .rig-whiskers-left { transform-origin: 93px 140px; }
+.greus-cat .rig-whiskers-right { transform-origin: 147px 140px; }
+
+/* Shared face paths: one DOM part per feature, with point interpolation in React. */
+.greus-cat .face-art > .expression,
+.greus-cat .face-art > .rig-mouth { display: none; }
+.greus-cat .morph-eye path { fill: var(--cat-face); transition: fill calc(var(--cat-duration) * .55) ease; }
+.greus-cat:is([data-emotion="love"], [data-emotion="affectionate"]) .morph-eye path { fill: #ff3f73; }
+.greus-cat .morph-eye-line { transition: stroke calc(var(--cat-duration) * .55) ease; }
+.greus-cat:is([data-emotion="love"], [data-emotion="affectionate"]) .morph-eye-line { stroke: #ff3f73; }
+.greus-cat .morph-brow {
+  stroke-width: 0;
+  transition:
+    stroke-width calc(var(--cat-duration) * .55) var(--cat-ease),
+    stroke calc(var(--cat-duration) * .55) ease;
+}
+.greus-cat:is(
+  [data-emotion="angry"], [data-emotion="scared"], [data-emotion="crying"],
+  [data-emotion="confused"], [data-emotion="anxious"]
+) .morph-brow { stroke-width: 2.8; }
+.greus-cat .morph-mouth-line {
+  transform-box: view-box;
+  transform-origin: 120px 139px;
+  transition:
+    transform calc(var(--cat-duration) * .72) var(--cat-ease),
+    stroke-width calc(var(--cat-duration) * .55) var(--cat-ease),
+    stroke calc(var(--cat-duration) * .55) ease;
+}
+.greus-cat:is(
+  [data-emotion="sleepy"], [data-emotion="startled"],
+  [data-emotion="scared"], [data-emotion="tired"]
+) .morph-mouth-line { stroke-width: 0; }
+.greus-cat:is(
+  [data-emotion="happy"], [data-emotion="playful"], [data-emotion="excited"],
+  [data-emotion="affectionate"], [data-emotion="love"], [data-emotion="laughing"]
+) .morph-mouth-line { transform: scaleY(.3); }
+.greus-cat .morph-mouth-opening {
+  transform-box: view-box;
+  transform-origin: 120px 140px;
+}
+.greus-cat[data-blinking="true"] .morph-eye { transform: scaleY(.08); }
+
+.greus-cat .pattern,
+.greus-cat .expression,
+.greus-cat .mouth,
+.greus-cat .effect { opacity: 0; }
+
+/* Face parts slide and soften into the next drawing instead of snapping. */
+.greus-cat .expression,
+.greus-cat .mouth {
+  transform: translateY(2px) scale(.9);
+  transition:
+    opacity calc(var(--cat-duration) * .28) ease,
+    transform calc(var(--cat-duration) * .55) var(--cat-ease),
+    fill calc(var(--cat-duration) * .55) ease,
+    stroke calc(var(--cat-duration) * .55) ease;
+}
+
+.greus-cat[data-coat="cheese"] .pattern-cheese,
+.greus-cat[data-coat="calico"] .pattern-calico,
+.greus-cat .expression-open,
+.greus-cat .mouth-idle {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition-delay: calc(var(--cat-duration) * .13);
+}
+
+.greus-cat[data-blinking="true"] .expression-open .eye { transform: scaleY(.08); }
+
+/* Mochi reference routing: one dedicated eye silhouette per reference cell. */
+.greus-cat:is(
+  [data-emotion="sleepy"], [data-emotion="playful"], [data-emotion="excited"],
+  [data-emotion="affectionate"], [data-emotion="relaxed"], [data-emotion="hunting"],
+  [data-emotion="anxious"], [data-emotion="annoyed"], [data-emotion="angry"],
+  [data-emotion="sad"], [data-emotion="scared"], [data-emotion="laughing"],
+  [data-emotion="love"], [data-emotion="wink"], [data-emotion="proud"],
+  [data-emotion="confused"], [data-emotion="disappointed"], [data-emotion="tired"],
+  [data-emotion="crying"]
+) .expression-open { opacity: 0; transform: translateY(-2px) scale(.9); transition-delay: 0ms; }
+
+.greus-cat:is([data-emotion="excited"], [data-emotion="playful"]) .expression-excited,
+.greus-cat[data-emotion="laughing"] .expression-laughing,
+.greus-cat:is([data-emotion="love"], [data-emotion="affectionate"]) .expression-love,
+.greus-cat[data-emotion="wink"] .expression-wink,
+.greus-cat:is([data-emotion="proud"], [data-emotion="relaxed"]) .expression-proud,
+.greus-cat:is([data-emotion="confused"], [data-emotion="anxious"]) .expression-confused,
+.greus-cat[data-emotion="sad"] .expression-sad,
+.greus-cat[data-emotion="disappointed"] .expression-disappointed,
+.greus-cat:is([data-emotion="tired"], [data-emotion="hunting"], [data-emotion="annoyed"]) .expression-tired,
+.greus-cat[data-emotion="sleepy"] .expression-sleepy,
+.greus-cat[data-emotion="angry"] .expression-angry,
+.greus-cat[data-emotion="scared"] .expression-scared,
+.greus-cat[data-emotion="crying"] .expression-crying {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition-delay: calc(var(--cat-duration) * .13);
+}
+
+.greus-cat:is(
+  [data-emotion="happy"],
+  [data-emotion="sleepy"],
+  [data-emotion="playful"],
+  [data-emotion="excited"],
+  [data-emotion="affectionate"],
+  [data-emotion="hunting"],
+  [data-emotion="startled"],
+  [data-emotion="anxious"],
+  [data-emotion="annoyed"],
+  [data-emotion="angry"],
+  [data-emotion="sad"],
+  [data-emotion="scared"],
+  [data-emotion="laughing"],
+  [data-emotion="love"],
+  [data-emotion="thinking"],
+  [data-emotion="confused"],
+  [data-emotion="disappointed"],
+  [data-emotion="tired"],
+  [data-emotion="crying"]
+) .mouth-idle { opacity: 0; transform: translateY(-2px) scale(.9); transition-delay: 0ms; }
+
+.greus-cat:is([data-emotion="happy"], [data-emotion="playful"], [data-emotion="excited"], [data-emotion="affectionate"], [data-emotion="love"], [data-emotion="laughing"]) .mouth-happy,
+.greus-cat[data-emotion="sleepy"] .mouth-sleepy,
+.greus-cat[data-emotion="startled"] .mouth-surprised,
+.greus-cat:is([data-emotion="hunting"], [data-emotion="anxious"], [data-emotion="annoyed"], [data-emotion="thinking"]) .mouth-annoyed,
+.greus-cat:is([data-emotion="sad"], [data-emotion="confused"], [data-emotion="disappointed"], [data-emotion="angry"]) .mouth-sad,
+.greus-cat[data-emotion="scared"] .mouth-scared,
+.greus-cat[data-emotion="tired"] .mouth-tired,
+.greus-cat[data-emotion="crying"] .mouth-cry {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition-delay: calc(var(--cat-duration) * .13);
+}
+
+.greus-cat[data-emotion="excited"] .effect-excited,
+.greus-cat[data-emotion="laughing"] .effect-laughing,
+.greus-cat:is([data-emotion="love"], [data-emotion="affectionate"]) .effect-love,
+.greus-cat[data-emotion="proud"] .effect-proud,
+.greus-cat[data-emotion="startled"] .effect-startled,
+.greus-cat[data-emotion="confused"] .effect-confused,
+.greus-cat[data-emotion="disappointed"] .effect-disappointed,
+.greus-cat[data-emotion="tired"] .effect-tired,
+.greus-cat[data-emotion="sleepy"] .effect-sleepy,
+.greus-cat:is([data-emotion="annoyed"], [data-emotion="angry"]) .effect-angry,
+.greus-cat[data-emotion="sad"] .effect-sad-tear,
+.greus-cat[data-emotion="scared"] .effect-scared-tremble,
+.greus-cat[data-emotion="crying"] .effect-crying { opacity: 1; transform: scale(1) translateY(0); }
+.greus-cat .effect { transform: scale(.72) translateY(4px); }
+.greus-cat .effect {
+  transition:
+    opacity calc(var(--cat-duration) * .22) ease 0ms,
+    transform calc(var(--cat-duration) * .34) var(--cat-ease) 0ms;
+}
+
+.greus-cat[data-emotion="excited"] .effect-excited,
+.greus-cat[data-emotion="laughing"] .effect-laughing,
+.greus-cat:is([data-emotion="love"], [data-emotion="affectionate"]) .effect-love,
+.greus-cat[data-emotion="proud"] .effect-proud,
+.greus-cat[data-emotion="startled"] .effect-startled,
+.greus-cat[data-emotion="confused"] .effect-confused,
+.greus-cat[data-emotion="disappointed"] .effect-disappointed,
+.greus-cat[data-emotion="tired"] .effect-tired,
+.greus-cat[data-emotion="sleepy"] .effect-sleepy,
+.greus-cat:is([data-emotion="annoyed"], [data-emotion="angry"]) .effect-angry,
+.greus-cat[data-emotion="sad"] .effect-sad-tear,
+.greus-cat[data-emotion="scared"] .effect-scared-tremble,
+.greus-cat[data-emotion="crying"] .effect-crying {
+  transition-delay: calc(var(--cat-duration) * .28), calc(var(--cat-duration) * .28);
+}
+
+/* Positive / engaged cat body language. */
+.greus-cat[data-emotion="happy"] .rig-face { transform: translateY(-2px); }
+.greus-cat[data-emotion="happy"] .rig-hand-left { transform: translate(6px, -20px) rotate(-15deg); }
+.greus-cat[data-emotion="happy"] .rig-hand-right { transform: translate(-6px, -20px) rotate(15deg); }
+.greus-cat[data-emotion="happy"] .rig-ear-left { transform: rotate(-4deg); }
+.greus-cat[data-emotion="happy"] .rig-ear-right { transform: rotate(4deg); }
+.greus-cat[data-emotion="happy"] .rig-tail { animation: cat-tail-happy 2.8s ease-in-out infinite; }
+
+.greus-cat[data-emotion="playful"] .rig-body-pose { animation: cat-play-bob 1.35s ease-in-out infinite; }
+.greus-cat[data-emotion="playful"] .rig-hand-right { transform: translate(-20px, -32px) rotate(22deg); }
+.greus-cat[data-emotion="playful"] .rig-ear-left { transform: rotate(-7deg); }
+.greus-cat[data-emotion="playful"] .rig-ear-right { transform: rotate(7deg); }
+.greus-cat[data-emotion="playful"] .rig-tail { animation: cat-tail-fast 1.15s ease-in-out infinite; }
+
+.greus-cat[data-emotion="excited"] .rig-body-pose { animation: cat-excited-bob .8s ease-in-out infinite; }
+.greus-cat[data-emotion="excited"] .rig-hand-left { transform: translate(7px, -27px) rotate(-20deg); }
+.greus-cat[data-emotion="excited"] .rig-hand-right { transform: translate(-7px, -27px) rotate(20deg); }
+.greus-cat[data-emotion="excited"] .rig-ear-left { transform: rotate(-7deg) translateY(-3px); }
+.greus-cat[data-emotion="excited"] .rig-ear-right { transform: rotate(7deg) translateY(-3px); }
+.greus-cat[data-emotion="excited"] .rig-tail { animation: cat-tail-fast .78s ease-in-out infinite; }
+
+.greus-cat[data-emotion="affectionate"] .rig-face { transform: translateY(2px); }
+.greus-cat[data-emotion="affectionate"] .rig-hand-left { transform: translate(13px, 1px); }
+.greus-cat[data-emotion="affectionate"] .rig-hand-right { transform: translate(-13px, 1px); }
+.greus-cat[data-emotion="affectionate"] .rig-ear-left { transform: rotate(7deg); }
+.greus-cat[data-emotion="affectionate"] .rig-ear-right { transform: rotate(-7deg); }
+.greus-cat[data-emotion="affectionate"] .rig-tail { animation: cat-tail-happy 3.5s ease-in-out infinite; }
+
+.greus-cat[data-emotion="relaxed"] .rig-face { transform: translateY(5px); }
+.greus-cat[data-emotion="relaxed"] .rig-ear-left { transform: rotate(10deg) translateY(2px); }
+.greus-cat[data-emotion="relaxed"] .rig-ear-right { transform: rotate(-10deg) translateY(2px); }
+.greus-cat[data-emotion="relaxed"] .rig-tail { animation-duration: 8s; }
+
+/* Listening / focused cat body language. */
+.greus-cat[data-emotion="curious"] .rig-face { transform: translate(4px, -2px) rotate(1deg); }
+.greus-cat[data-emotion="curious"] .eye-left { transform: scale(1.24); }
+.greus-cat[data-emotion="curious"] .eye-right { transform: scale(.86); }
+.greus-cat[data-emotion="curious"] .rig-ear-left { transform: rotate(-12deg) translateY(-2px); }
+.greus-cat[data-emotion="curious"] .rig-ear-right { transform: rotate(5deg); }
+.greus-cat[data-emotion="curious"] .rig-whiskers-left { transform: rotate(4deg) scaleX(1.15); }
+.greus-cat[data-emotion="curious"] .rig-whiskers-right { transform: rotate(-4deg) scaleX(1.15); }
+
+.greus-cat[data-emotion="alert"] .expression-open .eye { transform: scale(1.14); }
+.greus-cat[data-emotion="alert"] .rig-ear-left { transform: rotate(-7deg) translateY(-4px); }
+.greus-cat[data-emotion="alert"] .rig-ear-right { transform: rotate(7deg) translateY(-4px); }
+.greus-cat[data-emotion="alert"] .rig-whiskers-left,
+.greus-cat[data-emotion="alert"] .rig-whiskers-right { transform: scaleX(1.18); }
+.greus-cat[data-emotion="alert"] .rig-tail { animation: none; transform: translateY(var(--cat-tail-y)) rotate(-4deg); }
+
+.greus-cat[data-emotion="listening"] .expression-open .eye { transform: scale(1.08); }
+.greus-cat[data-emotion="listening"] .rig-face { transform: translateY(-2px); }
+.greus-cat[data-emotion="listening"] .rig-ear-left { animation: cat-listen-left 1.9s ease-in-out infinite; }
+.greus-cat[data-emotion="listening"] .rig-ear-right { animation: cat-listen-right 1.9s ease-in-out infinite; }
+.greus-cat[data-emotion="listening"] .rig-whiskers-left,
+.greus-cat[data-emotion="listening"] .rig-whiskers-right { transform: scaleX(1.16); }
+.greus-cat[data-emotion="listening"] .rig-tail { animation-duration: 7.5s; }
+
+.greus-cat[data-emotion="hunting"] .rig-body-pose { transform: translateY(8px) scaleY(.94); }
+.greus-cat[data-emotion="hunting"] .rig-face { transform: translateY(5px); }
+.greus-cat[data-emotion="hunting"] .rig-ear-left { transform: rotate(-8deg) translateY(2px); }
+.greus-cat[data-emotion="hunting"] .rig-ear-right { transform: rotate(8deg) translateY(2px); }
+.greus-cat[data-emotion="hunting"] .rig-whiskers-left,
+.greus-cat[data-emotion="hunting"] .rig-whiskers-right { transform: scaleX(1.25); }
+.greus-cat[data-emotion="hunting"] .rig-tail { animation: none; transform: translateY(calc(var(--cat-tail-y) + 6px)) rotate(10deg) scaleX(1.04); }
+
+/* Startle and stress. */
+.greus-cat[data-emotion="startled"] .rig-body-pose { transform: translateY(-4px) scaleY(1.025); }
+.greus-cat[data-emotion="startled"] .expression-open .eye { transform: scale(1); }
+.greus-cat[data-emotion="startled"] .rig-ear-left { transform: rotate(-4deg); }
+.greus-cat[data-emotion="startled"] .rig-ear-right { transform: rotate(4deg); }
+.greus-cat[data-emotion="startled"] .rig-hand-left { transform: translate(8px, -21px); }
+.greus-cat[data-emotion="startled"] .rig-hand-right { transform: translate(-8px, -21px); }
+.greus-cat[data-emotion="startled"] .rig-tail { animation: none; transform: translateY(var(--cat-tail-y)) rotate(-8deg) scaleX(1.07); }
+.greus-cat[data-emotion="startled"] .tail-base { stroke-width: 25px; }
+
+.greus-cat[data-emotion="anxious"] .rig-face { transform: translateY(4px); }
+.greus-cat[data-emotion="anxious"] .eye-left { transform: scale(.94); }
+.greus-cat[data-emotion="anxious"] .eye-right { transform: scale(1.12); }
+.greus-cat[data-emotion="anxious"] .rig-ear-left { transform: rotate(12deg) translateY(2px); }
+.greus-cat[data-emotion="anxious"] .rig-ear-right { transform: rotate(-12deg) translateY(2px); }
+.greus-cat[data-emotion="anxious"] .rig-whiskers-left { transform: rotate(-10deg) scaleX(.82); }
+.greus-cat[data-emotion="anxious"] .rig-whiskers-right { transform: rotate(10deg) scaleX(.82); }
+.greus-cat[data-emotion="anxious"] .rig-hand-left { transform: translate(11px, 3px); }
+.greus-cat[data-emotion="anxious"] .rig-hand-right { transform: translate(-11px, 3px); }
+.greus-cat[data-emotion="anxious"] .rig-tail { animation: cat-tail-nervous .75s ease-in-out infinite; }
+
+.greus-cat[data-emotion="annoyed"] .rig-face { transform: translateY(2px); }
+.greus-cat[data-emotion="annoyed"] .rig-ear-left { transform: rotate(16deg) translateY(3px); }
+.greus-cat[data-emotion="annoyed"] .rig-ear-right { transform: rotate(-16deg) translateY(3px); }
+.greus-cat[data-emotion="annoyed"] .rig-whiskers-left { transform: rotate(-7deg) scaleX(.9); }
+.greus-cat[data-emotion="annoyed"] .rig-whiskers-right { transform: rotate(7deg) scaleX(.9); }
+.greus-cat[data-emotion="annoyed"] .rig-tail { animation: cat-tail-flick 1.5s cubic-bezier(.4,0,.2,1) infinite; }
+.greus-cat:is([data-emotion="annoyed"], [data-emotion="angry"]) .tail-base { stroke-width: 20px; }
+
+.greus-cat[data-emotion="angry"] .rig-body-pose { transform: translateY(5px) scaleY(.96); }
+.greus-cat[data-emotion="angry"] .rig-face { transform: translateY(3px); }
+.greus-cat[data-emotion="angry"] .rig-ear-left { transform: rotate(12deg) translateY(2px); }
+.greus-cat[data-emotion="angry"] .rig-ear-right { transform: rotate(-12deg) translateY(2px); }
+.greus-cat[data-emotion="angry"] .rig-whiskers-left { transform: rotate(-12deg) scaleX(.76); }
+.greus-cat[data-emotion="angry"] .rig-whiskers-right { transform: rotate(12deg) scaleX(.76); }
+.greus-cat[data-emotion="angry"] .rig-hand-left { transform: translate(-4px, -5px); }
+.greus-cat[data-emotion="angry"] .rig-hand-right { transform: translate(4px, -5px); }
+.greus-cat[data-emotion="angry"] .rig-tail { animation: none; transform: translateY(var(--cat-tail-y)) rotate(-4deg); }
+.greus-cat[data-emotion="angry"][data-tail-slap="true"] .rig-tail { animation: cat-tail-slap-once 1.1s cubic-bezier(.5,0,.35,1) 1; }
+
+.greus-cat[data-emotion="sad"] .rig-body-pose { transform: translateY(7px) scaleY(.97); }
+.greus-cat[data-emotion="sad"] .rig-face { transform: translateY(7px); }
+.greus-cat[data-emotion="sad"] .rig-ear-left { transform: rotate(10deg) translateY(3px); }
+.greus-cat[data-emotion="sad"] .rig-ear-right { transform: rotate(-10deg) translateY(3px); }
+.greus-cat[data-emotion="sad"] .rig-whiskers-left { transform: rotate(-14deg) scaleX(.88); }
+.greus-cat[data-emotion="sad"] .rig-whiskers-right { transform: rotate(14deg) scaleX(.88); }
+.greus-cat[data-emotion="sad"] .rig-hand-left { transform: translate(6px, 7px); }
+.greus-cat[data-emotion="sad"] .rig-hand-right { transform: translate(-6px, 7px); }
+.greus-cat[data-emotion="sad"] .rig-tail { animation: none; transform: translateY(calc(var(--cat-tail-y) + 15px)) rotate(23deg) scaleX(.86); }
+
+.greus-cat[data-emotion="scared"] .rig-body-pose { animation: cat-scared-shake .42s ease-in-out infinite; }
+.greus-cat[data-emotion="scared"] .rig-ear-left { transform: rotate(12deg) translateY(3px); }
+.greus-cat[data-emotion="scared"] .rig-ear-right { transform: rotate(-12deg) translateY(3px); }
+.greus-cat[data-emotion="scared"] .rig-whiskers-left { transform: rotate(-13deg) scaleX(.72); }
+.greus-cat[data-emotion="scared"] .rig-whiskers-right { transform: rotate(13deg) scaleX(.72); }
+.greus-cat[data-emotion="scared"] .rig-hand-left { transform: translate(8px, -17px); }
+.greus-cat[data-emotion="scared"] .rig-hand-right { transform: translate(-8px, -17px); }
+.greus-cat[data-emotion="scared"] .tail-base { stroke-width: 18px; }
+.greus-cat[data-emotion="scared"] .rig-tail { animation: cat-tail-shiver .58s ease-in-out infinite; }
+
+.greus-cat[data-emotion="sleepy"] .rig-root { animation-duration: 6.6s; }
+.greus-cat[data-emotion="sleepy"] .rig-face { transform: translateY(7px); }
+.greus-cat[data-emotion="sleepy"] .rig-ear-left { transform: rotate(15deg) translateY(6px); }
+.greus-cat[data-emotion="sleepy"] .rig-ear-right { transform: rotate(-15deg) translateY(6px); }
+.greus-cat[data-emotion="sleepy"] .rig-hand-left { transform: translate(6px, 7px); }
+.greus-cat[data-emotion="sleepy"] .rig-hand-right { transform: translate(-6px, 7px); }
+.greus-cat[data-emotion="sleepy"] .rig-tail { animation-duration: 10s; }
+
+/* Mochi reference additions. Existing sixteen states remain unchanged. */
+.greus-cat[data-emotion="laughing"] .rig-body-pose { animation: cat-laugh-bob .72s ease-in-out infinite; }
+.greus-cat[data-emotion="laughing"] .rig-face { transform: translateY(-2px); }
+.greus-cat[data-emotion="laughing"] .rig-hand-left { transform: translate(5px, -23px) rotate(-17deg); }
+.greus-cat[data-emotion="laughing"] .rig-hand-right { transform: translate(-5px, -23px) rotate(17deg); }
+.greus-cat[data-emotion="laughing"] .rig-ear-left { transform: rotate(-6deg); }
+.greus-cat[data-emotion="laughing"] .rig-ear-right { transform: rotate(6deg); }
+.greus-cat[data-emotion="laughing"] .rig-tail { animation: cat-tail-happy 1.9s ease-in-out infinite; }
+
+.greus-cat[data-emotion="love"] .rig-face { transform: translateY(-1px); }
+.greus-cat[data-emotion="love"] .rig-hand-left { transform: translate(10px, -2px); }
+.greus-cat[data-emotion="love"] .rig-hand-right { transform: translate(-10px, -2px); }
+.greus-cat[data-emotion="love"] .rig-ear-left { transform: rotate(7deg); }
+.greus-cat[data-emotion="love"] .rig-ear-right { transform: rotate(-7deg); }
+.greus-cat[data-emotion="love"] .rig-tail { animation: cat-tail-happy 2.5s ease-in-out infinite; }
+
+.greus-cat[data-emotion="wink"] .rig-face { transform: none; }
+.greus-cat[data-emotion="wink"] .rig-ear-left { transform: rotate(-4deg); }
+.greus-cat[data-emotion="wink"] .rig-ear-right { transform: rotate(7deg); }
+.greus-cat[data-emotion="wink"] .rig-hand-right { transform: none; }
+
+.greus-cat[data-emotion="proud"] .rig-face { transform: translateY(2px); }
+.greus-cat[data-emotion="proud"] .rig-hand-left { transform: translate(15px, -4px) rotate(16deg); }
+.greus-cat[data-emotion="proud"] .rig-hand-right { transform: translate(-15px, -4px) rotate(-16deg); }
+.greus-cat[data-emotion="proud"] .rig-ear-left { transform: rotate(4deg) translateY(-2px); }
+.greus-cat[data-emotion="proud"] .rig-ear-right { transform: rotate(-4deg) translateY(-2px); }
+.greus-cat[data-emotion="proud"] .rig-tail { animation: cat-tail-happy 4s ease-in-out infinite; }
+
+.greus-cat[data-emotion="thinking"] .rig-face { transform: translate(4px, 2px); }
+.greus-cat[data-emotion="thinking"] .eye-left { transform: scale(.9) translateY(1px); }
+.greus-cat[data-emotion="thinking"] .eye-right { transform: scale(1.08) translateY(-1px); }
+.greus-cat[data-emotion="thinking"] .rig-ear-left { transform: rotate(9deg); }
+.greus-cat[data-emotion="thinking"] .rig-ear-right { transform: rotate(-14deg) translateY(-2px); }
+.greus-cat[data-emotion="thinking"] .rig-hand-right { transform: translate(-27px, -16px) scale(.9); }
+.greus-cat[data-emotion="thinking"] .rig-tail { animation-duration: 8s; }
+
+.greus-cat[data-emotion="confused"] .rig-face { transform: translate(3px, 3px) rotate(1deg); }
+.greus-cat[data-emotion="confused"] .rig-ear-left { transform: rotate(23deg) translateY(4px); }
+.greus-cat[data-emotion="confused"] .rig-ear-right { transform: rotate(-7deg) translateY(-2px); }
+.greus-cat[data-emotion="confused"] .rig-whiskers-left { transform: rotate(-5deg) scaleX(.9); }
+.greus-cat[data-emotion="confused"] .rig-whiskers-right { transform: rotate(7deg) scaleX(1.06); }
+.greus-cat[data-emotion="confused"] .rig-tail { animation: cat-tail-flick 2.4s ease-in-out infinite; }
+
+.greus-cat[data-emotion="disappointed"] .rig-body-pose { transform: translateY(5px) scaleY(.98); }
+.greus-cat[data-emotion="disappointed"] .rig-face { transform: translateY(5px); }
+.greus-cat[data-emotion="disappointed"] .rig-ear-left { transform: rotate(12deg) translateY(3px); }
+.greus-cat[data-emotion="disappointed"] .rig-ear-right { transform: rotate(-12deg) translateY(3px); }
+.greus-cat[data-emotion="disappointed"] .rig-whiskers-left { transform: rotate(-11deg) scaleX(.82); }
+.greus-cat[data-emotion="disappointed"] .rig-whiskers-right { transform: rotate(11deg) scaleX(.82); }
+.greus-cat[data-emotion="disappointed"] .rig-tail { animation: none; transform: translateY(calc(var(--cat-tail-y) + 12px)) rotate(18deg) scaleX(.9); }
+
+.greus-cat[data-emotion="tired"] .rig-root { animation-duration: 7.2s; }
+.greus-cat[data-emotion="tired"] .rig-body-pose { transform: translateY(6px) scaleY(.97); }
+.greus-cat[data-emotion="tired"] .rig-face { transform: translateY(6px); }
+.greus-cat[data-emotion="tired"] .rig-ear-left { transform: rotate(21deg) translateY(7px); }
+.greus-cat[data-emotion="tired"] .rig-ear-right { transform: rotate(-21deg) translateY(7px); }
+.greus-cat[data-emotion="tired"] .rig-whiskers-left { transform: rotate(-12deg) scaleX(.85); }
+.greus-cat[data-emotion="tired"] .rig-whiskers-right { transform: rotate(12deg) scaleX(.85); }
+.greus-cat[data-emotion="tired"] .rig-tail { animation: none; transform: translateY(calc(var(--cat-tail-y) + 13px)) rotate(20deg) scaleX(.88); }
+
+.greus-cat[data-emotion="crying"] .rig-body-pose { transform: translateY(7px) scaleY(.96); }
+.greus-cat[data-emotion="crying"] .rig-face { transform: translateY(4px); }
+.greus-cat[data-emotion="crying"] .rig-ear-left { transform: rotate(10deg) translateY(3px); }
+.greus-cat[data-emotion="crying"] .rig-ear-right { transform: rotate(-10deg) translateY(3px); }
+.greus-cat[data-emotion="crying"] .rig-whiskers-left { transform: rotate(-15deg) scaleX(.82); }
+.greus-cat[data-emotion="crying"] .rig-whiskers-right { transform: rotate(15deg) scaleX(.82); }
+.greus-cat[data-emotion="crying"] .rig-hand-left { transform: translate(7px, 5px); }
+.greus-cat[data-emotion="crying"] .rig-hand-right { transform: translate(-7px, 5px); }
+.greus-cat[data-emotion="crying"] .rig-tail { animation: none; transform: translateY(calc(var(--cat-tail-y) + 16px)) rotate(24deg) scaleX(.84); }
+
+.greus-cat[data-emotion="startled"] .tail-base { stroke-width: 14px; }
+.greus-cat[data-emotion="excited"] .rig-body-pose { animation: cat-excited-plump 1.05s cubic-bezier(.45,0,.25,1) infinite; }
+.greus-cat[data-emotion="proud"] .rig-hand-left { transform: translate(31px, 8px) rotate(8deg); }
+.greus-cat[data-emotion="proud"] .rig-hand-right { transform: translate(-31px, 8px) rotate(-8deg); }
+.greus-cat[data-emotion="thinking"] .rig-hand-right { transform: translate(-47px, 7px); }
+
+/* The ω lip stays fixed; the masked lower mouth only slides vertically. */
+.greus-cat[data-speaking="true"] .morph-mouth-opening {
+  animation: talk-mouth-slide 900ms ease-in-out infinite;
+}
+.greus-cat[data-speaking="true"] .morph-mouth-line {
+  animation: talk-mouth-lip 900ms ease-in-out infinite;
+}
+
+.greus-cat:is([data-emotion="alert"], [data-emotion="startled"], [data-emotion="excited"], [data-emotion="proud"]) .ear-inner {
+  transform: scaleY(1.08);
+}
+.greus-cat[data-emotion="listening"] .ear-inner { animation: cat-ear-inner-listen 1.9s ease-in-out infinite; }
+.greus-cat[data-ear-twitch="left"] .ear-inner-left,
+.greus-cat[data-ear-twitch="right"] .ear-inner-right,
+.greus-cat[data-ear-twitch="both"] .ear-inner { transform: scaleY(1.13); }
+
+.greus-cat:is([data-emotion="love"], [data-emotion="affectionate"]) .effect-love .heart {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cat-heart-rise 2.25s ease-out infinite;
+}
+.greus-cat:is([data-emotion="love"], [data-emotion="affectionate"]) .effect-love .heart-two { animation-delay: -1.12s; }
+.greus-cat[data-emotion="excited"] .effect-excited { animation: cat-excitement-pop 1.05s ease-in-out infinite; }
+.greus-cat:is([data-emotion="annoyed"], [data-emotion="angry"]) .effect-angry { animation: cat-anger-mark 1.4s ease-in-out infinite; }
+.greus-cat[data-emotion="sad"] .sad-tear-well { animation: cat-tear-well 2.8s ease-in-out infinite; }
+.greus-cat[data-emotion="sad"] .sad-tear-drop {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: cat-tear-fall 2.8s ease-in infinite;
+}
+.greus-cat[data-emotion="scared"] .effect-scared-tremble .tremble { animation: cat-tremble-line .76s ease-in-out infinite alternate; }
+.greus-cat[data-emotion="scared"] .effect-scared-tremble .tremble:nth-child(even) { animation-delay: -.38s; }
+
+.greus-cat[data-ear-twitch="left"] .rig-ear-left,
+.greus-cat[data-ear-twitch="both"] .rig-ear-left { animation: cat-ear-twitch-left .82s ease-in-out 1; }
+.greus-cat[data-ear-twitch="right"] .rig-ear-right,
+.greus-cat[data-ear-twitch="both"] .rig-ear-right { animation: cat-ear-twitch-right .82s ease-in-out 1; }
+
+@keyframes talk-mouth-slide {
+  0%, 100% { transform: translateY(-16px); }
+  22% { transform: translateY(-10px); }
+  48% { transform: translateY(var(--cat-mouth-open-y)); }
+  72% { transform: translateY(var(--cat-mouth-mid-y)); }
+  86% { transform: translateY(-12px); }
+}
+@keyframes talk-mouth-lip {
+  0%, 100% { transform: scaleY(1); }
+  22% { transform: scaleY(.62); }
+  48% { transform: scaleY(.3); }
+  72% { transform: scaleY(.5); }
+  86% { transform: scaleY(.7); }
+}
+
+@keyframes cat-breathe {
+  0%, 100% { transform: scaleY(1) translateY(0); }
+  50% { transform: scaleY(1.02) translateY(-1px); }
+}
+@keyframes cat-shadow {
+  0%, 100% { transform: scaleX(1); opacity: .16; }
+  50% { transform: scaleX(.95); opacity: .12; }
+}
+@keyframes cat-tail {
+  0%, 72%, 100% { transform: translateY(var(--cat-tail-y)) rotate(0); }
+  80% { transform: translateY(var(--cat-tail-y)) rotate(5deg); }
+  89% { transform: translateY(var(--cat-tail-y)) rotate(-3deg); }
+}
+@keyframes cat-tail-happy {
+  0%, 100% { transform: translateY(var(--cat-tail-y)) rotate(-5deg); }
+  50% { transform: translateY(var(--cat-tail-y)) rotate(8deg); }
+}
+@keyframes cat-tail-fast {
+  0%, 100% { transform: translateY(var(--cat-tail-y)) rotate(-11deg); }
+  50% { transform: translateY(var(--cat-tail-y)) rotate(13deg); }
+}
+@keyframes cat-tail-nervous {
+  0%, 100% { transform: translateY(calc(var(--cat-tail-y) + 8px)) rotate(14deg) scaleX(.88); }
+  50% { transform: translateY(calc(var(--cat-tail-y) + 8px)) rotate(20deg) scaleX(.88); }
+}
+@keyframes cat-tail-flick {
+  0%, 60%, 100% { transform: translateY(var(--cat-tail-y)) rotate(2deg); }
+  75% { transform: translateY(calc(var(--cat-tail-y) + 5px)) rotate(18deg); }
+  87% { transform: translateY(var(--cat-tail-y)) rotate(-7deg); }
+}
+@keyframes cat-tail-slap-once {
+  0%, 10%, 100% { transform: translateY(var(--cat-tail-y)) rotate(-4deg); }
+  34% { transform: translateY(calc(var(--cat-tail-y) + 15px)) rotate(22deg); }
+  48% { transform: translateY(calc(var(--cat-tail-y) + 5px)) rotate(8deg); }
+  69% { transform: translateY(calc(var(--cat-tail-y) + 12px)) rotate(17deg); }
+  82% { transform: translateY(calc(var(--cat-tail-y) + 3px)) rotate(3deg); }
+}
+@keyframes cat-tail-shiver {
+  0%, 100% { transform: translateY(var(--cat-tail-y)) rotate(15deg) scaleX(.84); }
+  50% { transform: translateY(calc(var(--cat-tail-y) + .4px)) rotate(16.2deg) scaleX(.84); }
+}
+@keyframes cat-play-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-3px) rotate(1deg); }
+}
+@keyframes cat-excited-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes cat-excited-plump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  42% { transform: translateY(-6px) scale(1.025, .985); }
+  62% { transform: translateY(-2px) scale(.99, 1.025); }
+  78% { transform: translateY(0) scale(1.018, .992); }
+}
+@keyframes cat-listen-left {
+  0%, 18%, 52%, 100% { transform: rotate(0) translateY(0); }
+  27% { transform: rotate(-8deg) translateY(-3px); }
+  36% { transform: rotate(2deg) translateY(-1px); }
+}
+@keyframes cat-listen-right {
+  0%, 48%, 82%, 100% { transform: rotate(0) translateY(0); }
+  58% { transform: rotate(8deg) translateY(-3px); }
+  67% { transform: rotate(-2deg) translateY(-1px); }
+}
+@keyframes cat-ear-twitch-left {
+  0%, 100% { transform: rotate(0) translateY(0); }
+  34% { transform: rotate(-9deg) translateY(-3px); }
+  64% { transform: rotate(3deg) translateY(-1px); }
+}
+@keyframes cat-ear-twitch-right {
+  0%, 100% { transform: rotate(0) translateY(0); }
+  34% { transform: rotate(9deg) translateY(-3px); }
+  64% { transform: rotate(-3deg) translateY(-1px); }
+}
+@keyframes cat-ear-inner-listen {
+  0%, 18%, 52%, 100% { transform: scaleY(1); }
+  27%, 58% { transform: scaleY(1.12); }
+  36%, 67% { transform: scaleY(1.04); }
+}
+@keyframes cat-heart-rise {
+  0% { opacity: 0; transform: translateY(8px) scale(.72) rotate(-5deg); }
+  18% { opacity: 1; }
+  76% { opacity: .92; }
+  100% { opacity: 0; transform: translateY(-27px) scale(1.05) rotate(6deg); }
+}
+@keyframes cat-excitement-pop {
+  0%, 100% { transform: scale(.86); opacity: .7; }
+  44% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes cat-anger-mark {
+  0%, 100% { transform: scale(.94); }
+  45% { transform: scale(1.06); }
+}
+@keyframes cat-tear-well {
+  0%, 20% { opacity: 0; transform: scale(.4); }
+  35%, 68% { opacity: 1; transform: scale(1); }
+  82%, 100% { opacity: 0; transform: scale(.45); }
+}
+@keyframes cat-tear-fall {
+  0%, 38% { opacity: 0; transform: translateY(-1px) scale(.35); }
+  50% { opacity: 1; transform: translateY(0) scale(.82); }
+  78% { opacity: .78; transform: translateY(6px) scale(.58); }
+  100% { opacity: 0; transform: translateY(10px) scale(.12); }
+}
+@keyframes cat-scared-shake {
+  0%, 100% { transform: translate(0, 6px) scaleY(.96) rotate(0); }
+  25% { transform: translate(-.55px, 5.7px) scaleY(.962) rotate(-.18deg); }
+  50% { transform: translate(.5px, 6px) scaleY(.958) rotate(.16deg); }
+  75% { transform: translate(-.3px, 5.8px) scaleY(.961) rotate(-.1deg); }
+}
+@keyframes cat-tremble-line {
+  0% { transform: translate(-.35px, 0); opacity: .66; }
+  100% { transform: translate(.35px, -.3px); opacity: .92; }
+}
+@keyframes cat-laugh-bob {
+  0%, 100% { transform: translateY(0) rotate(-.5deg); }
+  50% { transform: translateY(-3px) rotate(.5deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .greus-cat .rig-root,
+  .greus-cat .rig-tail,
+  .greus-cat .rig-body-pose,
+  .greus-cat .rig-ear,
+  .greus-cat .ground-shadow,
+  .greus-cat[data-speaking="true"] .morph-mouth-opening,
+  .greus-cat[data-speaking="true"] .morph-mouth-line,
+  .greus-cat .effect-love .heart,
+  .greus-cat .effect-sad-tear > *,
+  .greus-cat .effect-scared-tremble .tremble,
+  .greus-cat .effect-excited,
+  .greus-cat .effect-angry,
+  .greus-cat[data-speaking="true"] .rig-face { animation: none; }
+  .greus-cat .rig-part,
+  .greus-cat .expression,
+  .greus-cat .eye,
+  .greus-cat .mouth { transition-duration: 1ms; }
+}

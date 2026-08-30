@@ -1,0 +1,60 @@
+# Greus Cat Animator
+
+고양이 한 종만 남긴 SVG/React 캐릭터 컴포넌트입니다. 둥근 삼각형 속귀, 한 톤 어두운 굵은 꼬리와 발, 실제 고양이를 단순화한 코트 프리셋, 호흡과 립싱크 모션을 포함합니다.
+
+## 모바일 테스트
+
+GitHub Pages: https://13eta0mega.github.io/NE5-Deskpet_V01/
+
+`main` 브랜치에 변경 사항이 올라오면 GitHub Actions가 타입 검사와 Vite 빌드를 실행한 뒤 위 주소에 자동 배포합니다.
+
+기준이 되는 16개 표정은 Mochi 레퍼런스의 몸통 비율과 얼굴 문법을 따릅니다. 별도 삼각형 코를 제거하고 W형 입의 중심을 코처럼 사용하며, 각 상태마다 눈·입·상징 효과 레이어를 독립적으로 구성했습니다.
+
+## 포함 항목
+
+- 고양이 코트: `greeny`, `cheese`, `calico`, `black`, `custom`
+- 실제 고양이 몸짓 기반 기존 상태 16종은 그대로 유지하고, 레퍼런스 기반 9종(`laughing`, `love`, `wink`, `proud`, `thinking`, `confused`, `disappointed`, `tired`, `crying`)을 더한 총 25종
+- 공통 리깅 파트: `root`, `body`, `ear-left/right`, `tail`, `leg-left/right`, `hand-left/right`, `coat-pattern`, `face`, `eye-left/right`, `whiskers`, `mouth`, `emotion-accent`
+- 5초 호흡, 3–5초 랜덤 눈 깜빡임, 상태별 귀·수염·꼬리 움직임과 9개 감정 효과 레이어
+- 레퍼런스와 대응하는 하트, 느낌표, 물음표, 생각 구름, 반짝임, 실망선, 피곤 숨결, `Zzz`, 분노 기호, 눈물 효과
+- 닫힌 W형 → 중간 → 혀가 보이는 열린 입의 3단계 `isSpeaking` 립싱크
+- `bodyRatio`(0.78–1.08)와 `speechLevel`(0–1) 실시간 조절
+- `customColor`를 통한 자유 색상 지정과 자동 음영 계산
+- 삼색냥 전용 앞발 색, 짙은 치즈냥 수염과 유기적인 태비 무늬, 배 무늬를 제거한 검은냥
+- 놀람·공포 상태의 꼬리 팽창은 동일한 SVG 경로의 `stroke-width`를 보간해 갑작스러운 파츠 등장을 방지
+- `prefers-reduced-motion` 대응
+
+## 실행
+
+```bash
+npm install
+npm run generate:svg
+npm run dev
+```
+
+프로덕션 빌드는 `npm run build`입니다.
+
+## React 사용
+
+```tsx
+import { GreusCat } from "./src/GreusCat";
+
+<GreusCat
+  coat="calico"
+  emotion="angry"
+  bodyRatio={0.86}
+  isSpeaking={playing}
+  speechLevel={0.72}
+  size={320}
+/>;
+
+<GreusCat coat="custom" customColor="#8fd6ff" emotion="idle" />;
+```
+
+`forwardRef`로 노출되는 `transitionTo(state)`도 사용할 수 있습니다. 표정 변화는 동일 SVG 파트를 유지한 채 transform, scale, opacity로 처리하므로 경로 폴리곤 샘플링이 없습니다.
+
+## SVG / Figma
+
+`references/`의 SVG는 그룹 ID와 `data-rig-part`가 유지된 편집 가능한 벡터입니다. Figma로 드래그하거나 **File → Place image**로 가져오면 레이어 구조를 유지한 채 편집할 수 있습니다.
+
+이 구현은 모든 상태를 topology-stable한 transform/fade로 구성해 별도 morph 라이브러리를 사용하지 않습니다. 실제 오디오 립싱크는 재생 여부나 음성 감지 결과를 `isSpeaking` prop에 연결하면 됩니다.

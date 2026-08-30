@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# Local visual-QA artifacts are not required by the deployed app.
+snapshots/
+public/snapshots/
+revision-*-review.png
+public/*review.html
+
