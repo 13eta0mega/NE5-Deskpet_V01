@@ -64,13 +64,23 @@ const EAR_TWITCH_DURATION_MS = 780;
 const DEFAULT_IDLE_ACTION_DELAY_MS = 12000;
 const IDLE_ACTION_DURATION_MS: Record<(typeof IDLE_ACTIONS)[number], number> = {
   "air-punch": 2800,
-  sleep: 6500,
+  sleep: 9000,
   stretch: 3300,
   groom: 4400,
   yawn: 3400,
   knead: 4600,
   butterfly: 5400,
 };
+
+const BLINKABLE_EMOTIONS = new Set<Emotion>([
+  "idle",
+  "listening",
+  "happy",
+  "curious",
+  "alert",
+  "startled",
+  "thinking",
+]);
 
 function randomUnit() {
   if (typeof window !== "undefined" && window.crypto?.getRandomValues) {
@@ -136,20 +146,20 @@ const crescentShape = (cx: number, cy: number, width: number, height: number, ti
 };
 
 const heartShape = (cx: number, cy: number, size: number): Shape => [
-  cx, cy + size,
-  cx - size * .35, cy + size * .62, cx - size, cy + size * .28, cx - size, cy - size * .18,
-  cx - size, cy - size * .78, cx - size * .3, cy - size, cx, cy - size * .34,
-  cx + size * .3, cy - size, cx + size, cy - size * .78, cx + size, cy - size * .18,
-  cx + size, cy + size * .28, cx + size * .35, cy + size * .62, cx, cy + size,
+  cx, cy + size * .92,
+  cx - size * .34, cy + size * .62, cx - size, cy + size * .22, cx - size, cy - size * .24,
+  cx - size, cy - size * .76, cx - size * .36, cy - size, cx, cy - size * .43,
+  cx + size * .36, cy - size, cx + size, cy - size * .76, cx + size, cy - size * .24,
+  cx + size, cy + size * .22, cx + size * .34, cy + size * .62, cx, cy + size * .92,
 ];
 
 const lineShape = (...values: number[]): Shape => values;
 const EYE_LINE_HIDDEN_LEFT = lineShape(103, 127, 103, 127, 103, 127, 103, 127, 103, 127, 103, 127, 103, 127);
 const EYE_LINE_HIDDEN_RIGHT = lineShape(137, 127, 137, 127, 137, 127, 137, 127, 137, 127, 137, 127, 137, 127);
-const chevronLineShape = (cx: number, cy: number, direction: 1 | -1): Shape => [
-  cx - direction * 7, cy - 5.5,
-  cx - direction * 4.2, cy - 4.1, cx + direction * .8, cy - 1.2, cx + direction * 4, cy,
-  cx + direction * .8, cy + 1.2, cx - direction * 4.2, cy + 4.1, cx - direction * 7, cy + 5.5,
+const chevronLineShape = (cx: number, cy: number, direction: 1 | -1, scale = 1): Shape => [
+  cx - direction * 7 * scale, cy - 5.5 * scale,
+  cx - direction * 4.2 * scale, cy - 4.1 * scale, cx + direction * .8 * scale, cy - 1.2 * scale, cx + direction * 4 * scale, cy,
+  cx + direction * .8 * scale, cy + 1.2 * scale, cx - direction * 4.2 * scale, cy + 4.1 * scale, cx - direction * 7 * scale, cy + 5.5 * scale,
 ];
 const CAT_MOUTH = lineShape(111.5, 139, 114, 143.5, 117, 145, 120, 139, 123, 145, 126, 143.5, 128.5, 139);
 const FROWN_MOUTH = lineShape(113, 147, 115, 143, 117, 139, 120, 139, 123, 139, 125, 143, 127, 147);
@@ -183,18 +193,18 @@ function facePoseFor(emotion: Emotion): FacePose {
   let mouthOuter = CLOSED_MOUTH;
   let mouthInner = CLOSED_MOUTH;
 
-  if (["playful", "excited"].includes(emotion)) {
+  if (["playful", "excited", "laughing"].includes(emotion)) {
     leftEye = ellipseShape(103, 127, 0, 0);
     rightEye = ellipseShape(137, 127, 0, 0);
     leftEyeLine = chevronLineShape(103, 127, 1);
     rightEyeLine = chevronLineShape(137, 127, -1);
   } else if (["love", "affectionate"].includes(emotion)) {
-    leftEye = heartShape(103, 126.5, 6.1);
-    rightEye = heartShape(137, 126.5, 6.1);
+    leftEye = heartShape(103, 126.5, 5.25);
+    rightEye = heartShape(137, 126.5, 5.25);
   } else if (emotion === "wink") {
     rightEye = ellipseShape(137, 127, 0, 0);
-    rightEyeLine = chevronLineShape(137, 127, -1);
-  } else if (["sleepy", "proud", "relaxed", "laughing"].includes(emotion)) {
+    rightEyeLine = chevronLineShape(137, 127, -1, .76);
+  } else if (["sleepy", "proud", "relaxed"].includes(emotion)) {
     leftEye = crescentShape(103, 124, 14, 4.2, 0);
     rightEye = crescentShape(137, 124, 14, 4.2, 0);
   } else if (emotion === "hunting") {
@@ -203,7 +213,7 @@ function facePoseFor(emotion: Emotion): FacePose {
   } else if (["tired", "annoyed"].includes(emotion)) {
     leftEye = crescentShape(103, 125, 14, 4.8, .5);
     rightEye = crescentShape(137, 125, 14, 4.8, -.5);
-  } else if (["sad", "disappointed"].includes(emotion)) {
+  } else if (["sad", "disappointed", "crying"].includes(emotion)) {
     leftEye = crescentShape(103, 124, 14, 7.5, 2.3);
     rightEye = crescentShape(137, 124, 14, 7.5, -2.3);
   }
@@ -241,7 +251,11 @@ function facePoseFor(emotion: Emotion): FacePose {
     mouthLine = MOUTH_LINE_HIDDEN;
     mouthOuter = ellipseShape(120, 145, 8, 3.5);
     mouthInner = ellipseShape(120, 146, 4.5, 1.8);
-  } else if (["sad", "confused", "disappointed", "angry", "crying", "hunting", "anxious", "annoyed", "thinking"].includes(emotion)) {
+  } else if (emotion === "crying") {
+    mouthLine = MOUTH_LINE_HIDDEN;
+    mouthOuter = ellipseShape(120, 145.5, 5.5, 3.5);
+    mouthInner = ellipseShape(120, 146.4, 3.3, 1.8);
+  } else if (["sad", "confused", "disappointed", "angry", "hunting", "anxious", "annoyed", "thinking"].includes(emotion)) {
     mouthLine = FROWN_MOUTH;
   }
 
@@ -402,8 +416,10 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const ratio = Math.max(.78, Math.min(1.08, bodyRatio));
     const level = Math.max(0, Math.min(1, speechLevel));
     const activeIdleAction = idleAction ?? autoIdleAction;
-    const renderedBlink = forceBlink ?? blinking;
+    const canBlink = BLINKABLE_EMOTIONS.has(visualEmotion) && activeIdleAction === "none" && !petting;
+    const renderedBlink = canBlink && (forceBlink ?? blinking);
     const usesOmegaMask = isSpeaking || ["happy", "playful", "excited", "affectionate", "love", "laughing"].includes(visualEmotion);
+    const handFill = coat === "calico" ? "var(--cat-hand)" : `url(#${handGradientId})`;
 
     const setAutomaticIdleAction = (next: IdleAction) => {
       autoIdleActionRef.current = next;
@@ -518,7 +534,8 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
 
     useEffect(() => {
       if (
-        visualEmotion === "sleepy"
+        !BLINKABLE_EMOTIONS.has(visualEmotion)
+        || visualEmotion === "sleepy"
         || activeIdleAction === "sleep"
         || activeIdleAction === "yawn"
         || petting
@@ -722,6 +739,8 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         height={size}
         role="img"
         aria-label={label ?? `Greus cat — ${coat} — ${visualEmotion}`}
+        onContextMenu={(event) => event.preventDefault()}
+        onDragStart={(event) => event.preventDefault()}
         data-emotion={visualEmotion}
         data-coat={coat}
         data-speaking={isSpeaking ? "true" : "false"}
@@ -775,11 +794,11 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
             <g id="rig-body-pose" data-rig-part="body-pose" className="rig-part rig-body-pose">
               <g id="rig-ear-left" data-rig-part="ear-left" className="rig-part rig-ear rig-ear-left">
                 <path d="M69 92 C68 76 70 52 79 40 C82 36 87 38 91 44 L111 71 C96 67 82 75 69 92 Z" fill={`url(#${baseGradientId})`} />
-                <g className="ear-inner ear-inner-left"><path d="M75 71 C78 61 81 51 85 47 C90 51 96 60 100 71 C92 68 83 68 75 71 Z" fill="var(--cat-ear)" /></g>
+                <g className="ear-inner ear-inner-left"><path d="M76 65 C78 57 81 49 85 45 C89 49 93 55 96 62 C89 60 82 61 76 65 Z" fill="var(--cat-ear)" /></g>
               </g>
               <g id="rig-ear-right" data-rig-part="ear-right" className="rig-part rig-ear rig-ear-right">
                 <path d="M129 71 L149 44 C153 38 158 36 161 40 C170 52 172 76 171 92 C158 75 144 67 129 71 Z" fill={`url(#${baseGradientId})`} />
-                <g className="ear-inner ear-inner-right"><path d="M140 71 C144 60 150 51 155 47 C159 51 162 61 165 71 C157 68 148 68 140 71 Z" fill="var(--cat-ear)" /></g>
+                <g className="ear-inner ear-inner-right"><path d="M144 62 C147 55 151 49 155 45 C159 49 162 57 164 65 C158 61 151 60 144 62 Z" fill="var(--cat-ear)" /></g>
               </g>
 
               <g id="rig-body" data-rig-part="body" className="rig-part rig-body">
@@ -801,10 +820,10 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
               </g>
 
               <g id="rig-hand-left" data-rig-part="hand-left" className="rig-part rig-hand rig-hand-left">
-                <circle cx="56" cy="143" r="12.5" fill={`url(#${handGradientId})`} />
+                <circle cx="56" cy="143" r="12.5" fill={handFill} />
               </g>
               <g id="rig-hand-right" data-rig-part="hand-right" className="rig-part rig-hand rig-hand-right">
-                <circle cx="184" cy="143" r="12.5" fill={`url(#${handGradientId})`} />
+                <circle cx="184" cy="143" r="12.5" fill={handFill} />
               </g>
 
               <g id="rig-face" data-rig-part="face" className="rig-part rig-face">
@@ -941,16 +960,14 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
 
               <g id="rig-effects" data-rig-part="effects" className="rig-part rig-effects">
                 <g className="effect effect-excited" fill="#ffad00"><path d="M179 56 L184 38 L190 41 L184 59 Z M189 62 L202 48 L207 53 L192 66 Z M192 70 L209 68 L209 75 L192 75 Z" /></g>
-                <g className="effect effect-laughing" fill="#58baf6"><path d="M49 94 C40 99 41 108 50 108 C56 104 56 98 49 94 Z M43 112 C35 117 37 125 45 124 C51 121 50 115 43 112 Z M191 94 C184 98 184 104 190 108 C199 108 200 99 191 94 Z M197 112 C190 115 189 121 195 124 C203 125 205 117 197 112 Z" /></g>
-                <g className="effect effect-love" fill="#ff3567"><path className="heart heart-one" d="M181 76 C172 69 176 60 184 65 C191 57 200 65 194 74 L183 85 Z" /><path className="heart heart-two" d="M199 98 C191 92 194 83 202 88 C209 81 217 88 211 96 L200 107 Z" /></g>
                 <g className="effect effect-proud" fill="none" stroke="#ffac00" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M189 58 C191 69 195 74 206 77 C195 80 191 85 189 96 C187 85 183 80 172 77 C183 74 187 69 189 58 Z" /></g>
-                <g className="effect effect-proud-hands"><circle cx="87" cy="159" r="12.5" fill={`url(#${handGradientId})`} /><circle cx="153" cy="159" r="12.5" fill={`url(#${handGradientId})`} /></g>
+                <g className="effect effect-proud-hands"><circle cx="87" cy="159" r="12.5" fill={handFill} /><circle cx="153" cy="159" r="12.5" fill={handFill} /></g>
                 <g className="effect effect-thinking" fill="#fff" stroke="#8290aa" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M177 78 C173 73 176 67 181 66 C183 59 191 57 196 61 C202 59 207 63 207 69 C213 72 211 80 205 82 C202 88 194 89 190 85 C184 89 177 85 177 78 Z" /><circle cx="171" cy="96" r="3.5" /><circle cx="162" cy="106" r="2.1" /></g>
-                <g className="effect effect-thinking-hand"><circle cx="137" cy="158" r="11.5" fill={`url(#${handGradientId})`} /></g>
+                <g className="effect effect-thinking-hand"><circle cx="137" cy="158" r="11.5" fill={handFill} /></g>
                 <g className="effect effect-startled" fill="#ee252a"><path d="M190 43 C192 40 198 42 197 46 L193 67 C192 71 187 70 187 66 Z" /><circle cx="189" cy="78" r="4.6" /></g>
                 <g className="effect effect-confused" fill="#258ed8"><path d="M178 55 C178 45 187 39 197 42 C207 45 211 54 207 62 C204 68 197 70 196 77 L188 77 C188 67 195 64 198 59 C201 54 198 50 194 49 C189 48 186 52 186 56 Z" /><circle cx="192" cy="88" r="4" /></g>
                 <g className="effect effect-disappointed" fill="#4b78c6"><rect x="183" y="48" width="3.5" height="25" rx="1.75" /><rect x="193" y="43" width="3.5" height="31" rx="1.75" /><rect x="203" y="50" width="3.5" height="22" rx="1.75" /></g>
-                <g className="effect effect-tired" fill="#fff" stroke="#9ba8bc" strokeWidth="1.8"><path d="M184 158 C188 153 195 155 195 160 C202 159 207 163 207 168 C206 173 199 175 195 172 C190 175 183 171 184 166 C179 164 180 160 184 158 Z" /><path d="M178 159 L171 156 M178 167 L170 170" fill="none" strokeLinecap="round" /></g>
+                <g className="effect effect-tired" fill="none" stroke="#7891bd" strokeWidth="2.5" strokeLinecap="round"><path d="M192 64 L192 76 M201 59 L201 76 M210 65 L210 76" /></g>
                 <g className="effect effect-sleepy" fill="#258ed8"><text x="169" y="91" fontSize="21" fontWeight="800">z</text><text x="183" y="76" fontSize="17" fontWeight="800">z</text><text x="195" y="64" fontSize="13" fontWeight="800">z</text></g>
                 <g className="effect effect-angry" fill="none" stroke="#ee2c32" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M188 42 L188 47 Q188 51 184 51 L180 51" />
@@ -965,10 +982,9 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
                   <path className="tremble tremble-right-top" d="M186 86 Q192 91 189 97 Q195 102 191 108" />
                   <path className="tremble tremble-right-bottom" d="M193 133 Q199 139 195 145 Q201 151 197 158" />
                 </g>
-                <g className="effect effect-crying" fill="#64c3ff" stroke="#2f94df" strokeWidth="1"><path d="M103 134 C100 141 100 148 103 150 C106 148 106 141 103 134 Z M137 134 C134 141 134 148 137 150 C140 148 140 141 137 134 Z M51 108 C43 113 44 121 52 121 C57 118 57 112 51 108 Z M189 108 C183 112 183 118 188 121 C196 121 197 113 189 108 Z" /></g>
-                <g className="effect idle-effect idle-effect-petting" fill="#ff4f7b">
-                  <path d="M76 76 C69 71 72 64 78 68 C83 62 90 68 85 74 L77 82 Z" />
-                  <path d="M164 69 C158 64 161 58 166 62 C171 56 178 62 173 69 L165 77 Z" />
+                <g className="effect effect-crying" fill="#70c7ff" stroke="#2f94df" strokeWidth=".8">
+                  <path className="cry-tear cry-tear-left" d="M109 132 C106.6 135.8 107 140.2 109 141.3 C111 140.2 111.4 135.8 109 132 Z" />
+                  <path className="cry-tear cry-tear-right" d="M131 132 C128.6 135.8 129 140.2 131 141.3 C133 140.2 133.4 135.8 131 132 Z" />
                 </g>
                 <g className="effect idle-effect idle-effect-punch" fill="#ffc83d">
                   <path className="punch-impact punch-impact-left" d="M45 119 L50 127 L60 124 L55 133 L62 141 L51 138 L46 147 L43 137 L33 138 L40 130 L34 122 Z" />
@@ -991,24 +1007,49 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
                 </g>
               </g>
 
-              <ellipse
-                className="head-pet-hitbox"
-                data-testid="head-pet-hitbox"
-                cx="120"
-                cy="105"
-                rx="58"
-                ry="55"
-                fill="transparent"
-                pointerEvents="all"
-                onPointerEnter={beginPetting}
-                onPointerLeave={endPetting}
-                onPointerDown={beginPetting}
-                onPointerUp={endPetting}
-                onPointerCancel={endPetting}
-              />
             </g>
           </g>
         </g>
+
+        <g className="canvas-effects" pointerEvents="none">
+          <g className="effect effect-laughing" fill="#64c3ff" stroke="#2f94df" strokeWidth=".8">
+            <path className="laugh-drop laugh-drop-left" d="M41 104 C37 110 38 116 41 118 C45 116 45 110 41 104 Z" />
+            <path className="laugh-drop laugh-drop-right" d="M199 104 C195 110 196 116 199 118 C203 116 203 110 199 104 Z" />
+          </g>
+          <g className="effect effect-love" fill="#ff4778">
+            <path className="heart heart-one" d="M197 100 C188 94 190 84 198 87 C203 78 216 83 214 93 C213 99 205 105 199 109 Z" />
+            <path className="heart heart-two" d="M211 78 C204 73 206 65 212 68 C216 61 226 65 224 73 C223 78 217 83 212 86 Z" />
+            <path className="heart heart-three" d="M184 81 C178 77 179 70 185 72 C188 66 197 69 196 76 C195 80 189 84 185 87 Z" />
+          </g>
+          <g className="effect idle-effect idle-effect-petting" fill="#ff5a86">
+            <path className="pet-heart pet-heart-one" d="M196 103 C188 98 190 89 197 91 C201 83 212 87 211 96 C210 101 203 106 198 110 Z" />
+            <path className="pet-heart pet-heart-two" d="M211 82 C205 78 206 70 212 72 C216 66 225 69 224 76 C223 81 217 85 212 88 Z" />
+            <path className="pet-heart pet-heart-three" d="M184 84 C179 81 180 74 185 76 C188 71 196 74 195 80 C194 84 189 87 185 90 Z" />
+          </g>
+        </g>
+
+        <ellipse
+          className="head-pet-hitbox"
+          data-testid="head-pet-hitbox"
+          cx="120"
+          cy="103"
+          rx="61"
+          ry="57"
+          fill="transparent"
+          pointerEvents="all"
+          onPointerEnter={beginPetting}
+          onPointerLeave={endPetting}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+            beginPetting();
+          }}
+          onPointerUp={(event) => {
+            event.currentTarget.releasePointerCapture?.(event.pointerId);
+            endPetting();
+          }}
+          onPointerCancel={endPetting}
+        />
       </svg>
     );
   },

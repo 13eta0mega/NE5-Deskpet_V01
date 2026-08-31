@@ -130,10 +130,23 @@ export default function App() {
   const [idleAnchor, setIdleAnchor] = useState<IdleAnchor>("bottom-center");
   const [background, setBackground] = useState("#16181c");
   const [ambientAction, setAmbientAction] = useState<IdleAction>("none");
+  const [idlePreview, setIdlePreview] = useState<IdleAction | "auto">("auto");
 
   const pickEmotion = (next: Emotion) => {
+    setIdlePreview("auto");
     setEmotion(next);
     rigRef.current?.transitionTo(next);
+  };
+
+  const previewIdleAction = (next: IdleAction | "auto") => {
+    if (next === "auto") {
+      setIdlePreview("auto");
+      return;
+    }
+    setEmotion("idle");
+    rigRef.current?.transitionTo("idle");
+    setIdlePreview("none");
+    window.requestAnimationFrame(() => setIdlePreview(next));
   };
 
   const pickCustomColor = (color: string) => {
@@ -206,11 +219,12 @@ export default function App() {
               easing={easing}
               durationMs={durationMs}
               idleAnchor={idleAnchor}
+              idleAction={idlePreview === "auto" ? undefined : idlePreview}
               onIdleActionChange={setAmbientAction}
             />
             <div className="stage-caption">
               <strong>{coatLabel[coat].en} CAT</strong>
-              <span>{ambientAction === "none" ? "breath · random blink · random ears" : idleActionLabel[ambientAction].en.toLowerCase()} · {isSpeaking ? "lip sync on" : "lip sync standby"}</span>
+              <span>{(idlePreview === "auto" ? ambientAction : idlePreview) === "none" ? "breath · random blink · random ears" : idleActionLabel[(idlePreview === "auto" ? ambientAction : idlePreview) as (typeof IDLE_ACTIONS)[number]].en.toLowerCase()} · {isSpeaking ? "lip sync on" : "lip sync standby"}</span>
             </div>
           </div>
 
@@ -228,7 +242,7 @@ export default function App() {
         <aside className="control-panel">
           <div className="panel-title">
             <span>CAT ANIMATOR</span>
-            <b>v3.1</b>
+            <b>v3.2</b>
           </div>
 
           <section>
@@ -295,7 +309,25 @@ export default function App() {
           </section>
 
           <section>
-            <p className="panel-kicker">04 · CANVAS</p>
+            <p className="panel-kicker">04 · IDLE ACTIONS</p>
+            <div className="idle-action-grid">
+              <button className={idlePreview === "auto" ? "active" : ""} onClick={() => previewIdleAction("auto")}>
+                <strong>자동 재생</strong><small>AUTO</small>
+              </button>
+              <button className={idlePreview === "none" ? "active" : ""} onClick={() => previewIdleAction("none")}>
+                <strong>기본 호흡</strong><small>REST</small>
+              </button>
+              {IDLE_ACTIONS.map((item) => (
+                <button key={item} className={idlePreview === item ? "active" : ""} onClick={() => previewIdleAction(item)}>
+                  <strong>{idleActionLabel[item].ko}</strong><small>{idleActionLabel[item].en}</small>
+                </button>
+              ))}
+            </div>
+            <p className="control-note">같은 버튼을 다시 누르면 해당 유휴 모션을 처음부터 재생합니다. 자동 재생에서는 잠자기가 다른 행동보다 더 오래 유지됩니다.</p>
+          </section>
+
+          <section>
+            <p className="panel-kicker">05 · CANVAS</p>
             <div className="swatches">
               {backgrounds.map((color) => (
                 <button key={color} aria-label={`배경 ${color}`} className={background === color ? "selected" : ""} style={{ background: color }} onClick={() => setBackground(color)} />
@@ -304,25 +336,6 @@ export default function App() {
             </div>
           </section>
         </aside>
-      </section>
-
-      <section className="reference-section">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">ONE CAT / FOUR NATURAL COATS</p>
-            <h1>둥근 몸 하나.<br />스물여섯 가지 신호.</h1>
-          </div>
-          <p>귀의 각도, 수염의 방향, 눈의 긴장도와 꼬리 속도를 함께 바꿔 실제 고양이의 몸짓에 가깝게 구성했습니다. 분노에서는 낮아진 귀와 바닥을 두드리는 꼬리, 슬픔에서는 처진 귀·수염·꼬리가 동시에 반응합니다.</p>
-        </div>
-        <div className="coat-reference-grid">
-          {(["greeny", "cheese", "calico", "black"] as const).map((item, index) => (
-            <button key={item} className={coat === item ? "active" : ""} onClick={() => setCoat(item)}>
-              <span className="card-index">{String(index + 1).padStart(2, "0")}</span>
-              <GreusCat coat={item} bodyRatio={bodyRatio} emotion={emotion} isSpeaking={isSpeaking} speechLevel={speechLevel} size={220} easing={easing} durationMs={durationMs} enableIdleActions={false} />
-              <span className="card-label"><strong>{coatLabel[item].ko}</strong><small>{coatLabel[item].en}</small></span>
-            </button>
-          ))}
-        </div>
       </section>
 
       <footer>

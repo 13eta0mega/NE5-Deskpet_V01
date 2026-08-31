@@ -29,10 +29,20 @@ check(source.includes("LISTENING_EAR_DELAY_RANGE_MS = [2000, 5000]"), "listening
 check(source.includes("window.crypto?.getRandomValues"), "motion scheduler must prefer cryptographic randomness");
 check(source.includes("BLINK_HOLD_MS = 230"), "blink must remain closed long enough to read");
 check(source.includes('className="blink-eyelids"'), "blink must render dedicated curved eyelids");
+check(source.includes("BLINKABLE_EMOTIONS"), "blink eligibility must be explicit");
+const blinkableBlock = source.match(/BLINKABLE_EMOTIONS[\s\S]*?\]\);/)?.[0] ?? "";
+for (const emotion of ["love", "wink", "laughing", "angry", "tired", "crying"]) {
+  check(!blinkableBlock.includes(`"${emotion}"`), `${emotion} must not use the round-eye blink`);
+}
 check(app.includes('searchParams.get("blink") === "1"'), "static blink capture route is missing");
 check(source.includes("C99.2 130.4 106.8 130.4 110 127.2"), "left closed eyelid curve is missing");
 check(source.includes("C133.2 130.4 140.8 130.4 144 127.2"), "right closed eyelid curve is missing");
 check(source.includes('data-testid="head-pet-hitbox"'), "head petting hitbox is missing");
+check(source.includes('onContextMenu={(event) => event.preventDefault()}'), "mobile context-menu suppression is missing");
+check(source.includes('onDragStart={(event) => event.preventDefault()}'), "native image drag suppression is missing");
+check(source.includes("event.currentTarget.setPointerCapture"), "touch petting must capture the active pointer");
+check(source.includes('className="canvas-effects"'), "canvas-anchored emotion effects are missing");
+check(source.includes('fill={handFill}'), "coat-aware flat hand fill is missing");
 check(source.includes("data-idle-action={activeIdleAction}"), "idle action state must be observable on the SVG");
 
 check(!css.includes("cat-listen-left"), "fixed left-ear listening loop must be removed");
@@ -40,6 +50,9 @@ check(!css.includes("cat-listen-right"), "fixed right-ear listening loop must be
 check(!css.includes("cat-ear-inner-listen"), "fixed inner-ear listening loop must be removed");
 check(!css.includes("scaleY(.08)"), "blink must not collapse eyes into dot-like slivers");
 check(css.includes('[data-blinking="true"] .blink-eyelids { opacity: 1; }'), "curved eyelids must appear during a blink");
+check(css.includes("-webkit-touch-callout: none"), "mobile touch callout must be disabled");
+check(css.includes("touch-action: pan-y"), "page-safe touch behavior is missing");
+check(css.includes(".canvas-effects > .effect:not(.idle-effect)"), "petting must replace, not stack, canvas emotion effects");
 for (const emotion of ["alert", "listening", "startled"]) {
   check(css.includes(`[data-emotion="${emotion}"] .morph-eye`), `${emotion} must target the live morph eyes`);
 }
@@ -48,12 +61,15 @@ for (const action of idleActions) {
   check(app.includes(`${action}: {` ) || app.includes(`"${action}": {`), `missing QA label for ${action}`);
 }
 
-check(workflow.includes("feat/natural-ambient-motions"), "Pages workflow must deploy the QA branch");
+check(app.includes("04 · IDLE ACTIONS"), "idle-action preview controls are missing");
+check(!app.includes("둥근 몸 하나. 스물여섯 가지 신호."), "obsolete lower marketing section must be removed");
+check(workflow.includes("feat/interaction-emotion-polish-20260831"), "Pages workflow must deploy the current QA branch");
+check(workflow.includes("name: github-pages"), "Pages QA branch must target the repository Pages environment");
 
 if (failures.length) {
   console.error(`Motion verification failed (${failures.length}):`);
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log(`Motion verification passed: ${emotions.length} emotions, ${idleActions.length} idle actions, random blink/ear schedulers, petting hitbox, and Pages branch routing.`);
+  console.log(`Motion verification passed: ${emotions.length} emotions, ${idleActions.length} idle actions, round-eye-only blinking, stable petting, mobile touch protection, and Pages branch routing.`);
 }

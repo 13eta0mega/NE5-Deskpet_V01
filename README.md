@@ -8,6 +8,8 @@ GitHub Pages: https://13eta0mega.github.io/NE5-Deskpet_V01/
 
 감정 26종과 상호작용별 검수 결과: [EMOTION_QA.md](./EMOTION_QA.md)
 
+2026-08-31 상호작용·표정 개선 내역: [MOTION_POLISH_QA.md](./MOTION_POLISH_QA.md)
+
 `main` 또는 모션 QA 브랜치에 변경 사항이 올라오면 GitHub Actions가 타입 검사와 Vite 빌드를 실행한 뒤 위 주소에 자동 배포합니다.
 
 기준이 되는 16개 표정은 Mochi 레퍼런스의 몸통 비율과 얼굴 문법을 따릅니다. 별도 삼각형 코를 제거하고 W형 입의 중심을 코처럼 사용하며, 각 상태마다 눈·입·상징 효과 레이어를 독립적으로 구성했습니다.
@@ -17,10 +19,11 @@ GitHub Pages: https://13eta0mega.github.io/NE5-Deskpet_V01/
 - 고양이 코트: `greeny`, `cheese`, `calico`, `black`, `custom`
 - 실제 고양이 몸짓 기반 기존 상태 17종은 그대로 유지하고, 레퍼런스 기반 9종(`laughing`, `love`, `wink`, `proud`, `thinking`, `confused`, `disappointed`, `tired`, `crying`)을 더한 총 26종
 - 공통 리깅 파트: `root`, `body`, `ear-left/right`, `tail`, `leg-left/right`, `hand-left/right`, `coat-pattern`, `face`, `eye-left/right`, `whiskers`, `mouth`, `emotion-accent`
-- 5초 호흡, 자연스러운 곡선 눈꺼풀을 쓰는 3–6초 보안 난수 기반 눈 깜빡임, 듣기 상태의 2–5초 랜덤 좌/우/양쪽 귀 움직임과 상태별 수염·꼬리 모션
-- 머리 포인터 호버/터치에 반응하는 쓰다듬기 모션
+- 5초 호흡, 양쪽 눈이 둥근 상태에서만 나오는 자연스러운 곡선 눈꺼풀의 3–6초 보안 난수 기반 눈 깜빡임, 듣기 상태의 2–5초 랜덤 좌/우/양쪽 귀 움직임과 상태별 수염·꼬리 모션
+- 얼굴 좌표를 바꾸지 않고 머리 포인터 호버/터치에 반응하는 쓰다듬기 모션과 모바일 길게 누르기 메뉴 방지
 - 12초 이상 입력이 없을 때 중복 없이 섞여 나오는 `air-punch`, `sleep`, `stretch`, `groom`, `yawn`, `knead`, `butterfly` 7종 행동
-- 레퍼런스와 대응하는 하트, 느낌표, 물음표, 생각 구름, 반짝임, 실망선, 피곤 숨결, `Zzz`, 분노 기호, 눈물 효과
+- 몸체와 독립된 캔버스 좌표에서 떠오르는 하트·폭소 물방울, 느낌표, 물음표, 생각 구름, 반짝임, 실망선, 피곤선, `Zzz`, 분노 기호, 눈물 효과
+- 화면에서 즉시 재생·반복할 수 있는 7종 유휴 애니메이션 QA 버튼
 - 닫힌 W형 → 중간 → 혀가 보이는 열린 입의 3단계 `isSpeaking` 립싱크
 - `bodyRatio`(0.78–1.08)와 `speechLevel`(0–1) 실시간 조절
 - `customColor`를 통한 자유 색상 지정과 자동 음영 계산
