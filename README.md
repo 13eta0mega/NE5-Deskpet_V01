@@ -6,16 +6,20 @@
 
 GitHub Pages: https://13eta0mega.github.io/NE5-Deskpet_V01/
 
-`main` 브랜치에 변경 사항이 올라오면 GitHub Actions가 타입 검사와 Vite 빌드를 실행한 뒤 위 주소에 자동 배포합니다.
+감정 26종과 상호작용별 검수 결과: [EMOTION_QA.md](./EMOTION_QA.md)
+
+`main` 또는 모션 QA 브랜치에 변경 사항이 올라오면 GitHub Actions가 타입 검사와 Vite 빌드를 실행한 뒤 위 주소에 자동 배포합니다.
 
 기준이 되는 16개 표정은 Mochi 레퍼런스의 몸통 비율과 얼굴 문법을 따릅니다. 별도 삼각형 코를 제거하고 W형 입의 중심을 코처럼 사용하며, 각 상태마다 눈·입·상징 효과 레이어를 독립적으로 구성했습니다.
 
 ## 포함 항목
 
 - 고양이 코트: `greeny`, `cheese`, `calico`, `black`, `custom`
-- 실제 고양이 몸짓 기반 기존 상태 16종은 그대로 유지하고, 레퍼런스 기반 9종(`laughing`, `love`, `wink`, `proud`, `thinking`, `confused`, `disappointed`, `tired`, `crying`)을 더한 총 25종
+- 실제 고양이 몸짓 기반 기존 상태 17종은 그대로 유지하고, 레퍼런스 기반 9종(`laughing`, `love`, `wink`, `proud`, `thinking`, `confused`, `disappointed`, `tired`, `crying`)을 더한 총 26종
 - 공통 리깅 파트: `root`, `body`, `ear-left/right`, `tail`, `leg-left/right`, `hand-left/right`, `coat-pattern`, `face`, `eye-left/right`, `whiskers`, `mouth`, `emotion-accent`
-- 5초 호흡, 3–5초 랜덤 눈 깜빡임, 상태별 귀·수염·꼬리 움직임과 9개 감정 효과 레이어
+- 5초 호흡, 자연스러운 곡선 눈꺼풀을 쓰는 3–6초 보안 난수 기반 눈 깜빡임, 듣기 상태의 2–5초 랜덤 좌/우/양쪽 귀 움직임과 상태별 수염·꼬리 모션
+- 머리 포인터 호버/터치에 반응하는 쓰다듬기 모션
+- 12초 이상 입력이 없을 때 중복 없이 섞여 나오는 `air-punch`, `sleep`, `stretch`, `groom`, `yawn`, `knead`, `butterfly` 7종 행동
 - 레퍼런스와 대응하는 하트, 느낌표, 물음표, 생각 구름, 반짝임, 실망선, 피곤 숨결, `Zzz`, 분노 기호, 눈물 효과
 - 닫힌 W형 → 중간 → 혀가 보이는 열린 입의 3단계 `isSpeaking` 립싱크
 - `bodyRatio`(0.78–1.08)와 `speechLevel`(0–1) 실시간 조절
@@ -50,6 +54,8 @@ import { GreusCat } from "./src/GreusCat";
 
 <GreusCat coat="custom" customColor="#8fd6ff" emotion="idle" />;
 ```
+
+자동 유휴 행동은 기본으로 켜져 있습니다. 여러 캐릭터를 한 화면에 렌더링할 때 보조 인스턴스에는 `enableIdleActions={false}`를 전달할 수 있고, 시작 지연은 `idleActionDelayMs`로 조정할 수 있습니다. 특정 행동을 제어하려면 `idleAction="knead"`처럼 전달합니다.
 
 `forwardRef`로 노출되는 `transitionTo(state)`도 사용할 수 있습니다. 표정 변화는 동일 SVG 파트를 유지한 채 transform, scale, opacity로 처리하므로 경로 폴리곤 샘플링이 없습니다.
 

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   COATS,
   EMOTIONS,
+  IDLE_ACTIONS,
   GreusCat,
   type CoatPreset,
   type EasingPreset,
   type Emotion,
   type GreusCatHandle,
+  type IdleAction,
   type IdleAnchor,
 } from "./GreusCat";
 import "./app.css";
@@ -50,13 +52,52 @@ const coatLabel: Record<CoatPreset, { ko: string; en: string }> = {
 
 const backgrounds = ["#16181c", "#20242b", "#0d1117", "#fff6e9", "#e7f9ed", "#e8e3ff"];
 
+const idleActionLabel: Record<(typeof IDLE_ACTIONS)[number], { ko: string; en: string }> = {
+  "air-punch": { ko: "냥냥 펀치", en: "AIR PUNCH" },
+  sleep: { ko: "잠자기", en: "SLEEP" },
+  stretch: { ko: "기지개", en: "STRETCH" },
+  groom: { ko: "세수하기", en: "GROOM" },
+  yawn: { ko: "하품", en: "YAWN" },
+  knead: { ko: "꾹꾹이", en: "KNEAD" },
+  butterfly: { ko: "나비 사냥", en: "BUTTERFLY" },
+};
+
 function TransitionCapture({ from, to }: { from: Emotion; to: Emotion }) {
   const [state, setState] = useState<Emotion>(from);
   useEffect(() => {
     const timer = window.setTimeout(() => setState(to), 80);
     return () => window.clearTimeout(timer);
   }, [to]);
-  return <main className="capture-shell"><GreusCat coat="greeny" bodyRatio={.86} emotion={state} size={430} durationMs={620} /></main>;
+  return <main className="capture-shell"><GreusCat coat="greeny" bodyRatio={.86} emotion={state} size={430} durationMs={620} enableIdleActions={false} /></main>;
+}
+
+function QaGallery({ mode }: { mode: "emotions" | "actions" }) {
+  const items = mode === "emotions" ? EMOTIONS : IDLE_ACTIONS;
+  return (
+    <main className="qa-gallery">
+      <header><strong>GREUS CAT · {mode.toUpperCase()} QA</strong><span>{items.length} CELLS</span></header>
+      <section>
+        {items.map((item) => {
+          const isEmotion = mode === "emotions";
+          const title = isEmotion ? emotionLabel[item as Emotion] : idleActionLabel[item as (typeof IDLE_ACTIONS)[number]];
+          return (
+            <article key={item} data-qa-state={item}>
+              <GreusCat
+                coat="greeny"
+                bodyRatio={.86}
+                emotion={isEmotion ? item as Emotion : "idle"}
+                idleAction={isEmotion ? undefined : item as IdleAction}
+                enableIdleActions={false}
+                size={190}
+                durationMs={0}
+              />
+              <p><strong>{title.ko}</strong><span>{title.en}</span></p>
+            </article>
+          );
+        })}
+      </section>
+    </main>
+  );
 }
 
 export default function App() {
@@ -67,7 +108,15 @@ export default function App() {
   const toParam = searchParams.get("to");
   const transitionFrom = EMOTIONS.includes(fromParam as Emotion) ? fromParam as Emotion : null;
   const transitionTo = EMOTIONS.includes(toParam as Emotion) ? toParam as Emotion : null;
+  const actionParam = searchParams.get("action");
+  const captureAction = IDLE_ACTIONS.includes(actionParam as (typeof IDLE_ACTIONS)[number]) ? actionParam as IdleAction : undefined;
+  const galleryParam = searchParams.get("gallery");
+  const galleryMode = galleryParam === "emotions" || galleryParam === "actions" ? galleryParam : null;
+  const captureAuto = searchParams.get("auto") === "1";
+  const requestedIdleDelay = Number(searchParams.get("idleDelay"));
+  const captureIdleDelay = Number.isFinite(requestedIdleDelay) && requestedIdleDelay > 0 ? Math.max(500, requestedIdleDelay) : 12000;
   const captureSpeaking = searchParams.get("speaking") === "1";
+  const captureBlink = searchParams.get("blink") === "1";
   const captureSpeech = Math.max(0, Math.min(1, Number(searchParams.get("speech") ?? ".72")));
   const rigRef = useRef<GreusCatHandle>(null);
   const [emotion, setEmotion] = useState<Emotion>(captureEmotion ?? "idle");
@@ -80,6 +129,7 @@ export default function App() {
   const [durationMs, setDurationMs] = useState(620);
   const [idleAnchor, setIdleAnchor] = useState<IdleAnchor>("bottom-center");
   const [background, setBackground] = useState("#16181c");
+  const [ambientAction, setAmbientAction] = useState<IdleAction>("none");
 
   const pickEmotion = (next: Emotion) => {
     setEmotion(next);
@@ -91,10 +141,24 @@ export default function App() {
     setCoat("custom");
   };
 
+  if (galleryMode) return <QaGallery mode={galleryMode} />;
+
   if (captureEmotion) {
     return (
       <main className="capture-shell">
-        <GreusCat coat="greeny" bodyRatio={bodyRatio} emotion={captureEmotion} isSpeaking={captureSpeaking} speechLevel={captureSpeech} size={430} durationMs={0} />
+        <GreusCat
+          coat="greeny"
+          bodyRatio={bodyRatio}
+          emotion={captureEmotion}
+          isSpeaking={captureSpeaking}
+          speechLevel={captureSpeech}
+          idleAction={captureAction}
+          enableIdleActions={captureAuto}
+          idleActionDelayMs={captureIdleDelay}
+          forceBlink={captureBlink}
+          size={430}
+          durationMs={0}
+        />
       </main>
     );
   }
@@ -113,6 +177,7 @@ export default function App() {
           <span>1 CHARACTER</span><i />
           <span>5 COATS</span><i />
           <span>{EMOTIONS.length} CAT STATES</span><i />
+          <span>{IDLE_ACTIONS.length} IDLE SURPRISES</span><i />
           <span>LIP SYNC READY</span>
         </div>
       </header>
@@ -141,10 +206,11 @@ export default function App() {
               easing={easing}
               durationMs={durationMs}
               idleAnchor={idleAnchor}
+              onIdleActionChange={setAmbientAction}
             />
             <div className="stage-caption">
               <strong>{coatLabel[coat].en} CAT</strong>
-              <span>breath · blink · tail · {isSpeaking ? "lip sync on" : "lip sync standby"}</span>
+              <span>{ambientAction === "none" ? "breath · random blink · random ears" : idleActionLabel[ambientAction].en.toLowerCase()} · {isSpeaking ? "lip sync on" : "lip sync standby"}</span>
             </div>
           </div>
 
@@ -162,7 +228,7 @@ export default function App() {
         <aside className="control-panel">
           <div className="panel-title">
             <span>CAT ANIMATOR</span>
-            <b>v3.0</b>
+            <b>v3.1</b>
           </div>
 
           <section>
@@ -170,7 +236,7 @@ export default function App() {
             <div className="coat-switcher">
               {COATS.map((item) => (
                 <button key={item} className={coat === item ? "active" : ""} onClick={() => setCoat(item)}>
-                  <GreusCat coat={item} customColor={customColor} emotion="idle" size={68} durationMs={0} />
+                  <GreusCat coat={item} customColor={customColor} emotion="idle" size={68} durationMs={0} enableIdleActions={false} />
                   <span>{coatLabel[item].ko}<small>{coatLabel[item].en}</small></span>
                 </button>
               ))}
@@ -225,6 +291,7 @@ export default function App() {
                 <option value="top-center">Top center</option>
               </select>
             </label>
+            <p className="control-note">머리 위에 포인터를 올리면 쓰다듬기에 반응합니다. 입력이 12초 이상 없으면 7가지 행동을 중복 없이 섞어 한 번씩 보여줍니다.</p>
           </section>
 
           <section>
@@ -251,7 +318,7 @@ export default function App() {
           {(["greeny", "cheese", "calico", "black"] as const).map((item, index) => (
             <button key={item} className={coat === item ? "active" : ""} onClick={() => setCoat(item)}>
               <span className="card-index">{String(index + 1).padStart(2, "0")}</span>
-              <GreusCat coat={item} bodyRatio={bodyRatio} emotion={emotion} isSpeaking={isSpeaking} speechLevel={speechLevel} size={220} easing={easing} durationMs={durationMs} />
+              <GreusCat coat={item} bodyRatio={bodyRatio} emotion={emotion} isSpeaking={isSpeaking} speechLevel={speechLevel} size={220} easing={easing} durationMs={durationMs} enableIdleActions={false} />
               <span className="card-label"><strong>{coatLabel[item].ko}</strong><small>{coatLabel[item].en}</small></span>
             </button>
           ))}
@@ -260,7 +327,7 @@ export default function App() {
 
       <footer>
         <span>GREUS CAT RIG · 2026</span>
-        <span>BREATH 5S · BLINK RANDOM 3–5S · 3-PHASE LIP SYNC · {EMOTIONS.length} CAT STATES</span>
+        <span>BREATH 5S · BLINK RANDOM 3–6S · LISTENING EARS RANDOM 2–5S · {IDLE_ACTIONS.length} IDLE ACTIONS</span>
       </footer>
     </main>
   );

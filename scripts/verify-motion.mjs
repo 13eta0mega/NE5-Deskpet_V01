@@ -1,0 +1,59 @@
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../src/GreusCat.tsx", import.meta.url), "utf8");
+const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+const css = readFileSync(new URL("../src/greeny-animal.css", import.meta.url), "utf8");
+const workflow = readFileSync(new URL("../.github/workflows/deploy-pages.yml", import.meta.url), "utf8");
+
+const failures = [];
+const check = (condition, message) => {
+  if (!condition) failures.push(message);
+};
+
+const extractQuotedList = (name) => {
+  const match = source.match(new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\] as const;`));
+  if (!match) return [];
+  return [...match[1].matchAll(/"([^"]+)"/g)].map((item) => item[1]);
+};
+
+const emotions = extractQuotedList("EMOTIONS");
+const idleActions = extractQuotedList("IDLE_ACTIONS");
+
+check(emotions.length === 26, `expected 26 emotions, found ${emotions.length}`);
+check(new Set(emotions).size === emotions.length, "emotion names must be unique");
+check(idleActions.length === 7, `expected 7 idle actions, found ${idleActions.length}`);
+check(new Set(idleActions).size === idleActions.length, "idle action names must be unique");
+
+check(source.includes("BLINK_DELAY_RANGE_MS = [3000, 6000]"), "blink delay must be 3–6 seconds");
+check(source.includes("LISTENING_EAR_DELAY_RANGE_MS = [2000, 5000]"), "listening ear delay must be 2–5 seconds");
+check(source.includes("window.crypto?.getRandomValues"), "motion scheduler must prefer cryptographic randomness");
+check(source.includes("BLINK_HOLD_MS = 230"), "blink must remain closed long enough to read");
+check(source.includes('className="blink-eyelids"'), "blink must render dedicated curved eyelids");
+check(app.includes('searchParams.get("blink") === "1"'), "static blink capture route is missing");
+check(source.includes("C99.2 130.4 106.8 130.4 110 127.2"), "left closed eyelid curve is missing");
+check(source.includes("C133.2 130.4 140.8 130.4 144 127.2"), "right closed eyelid curve is missing");
+check(source.includes('data-testid="head-pet-hitbox"'), "head petting hitbox is missing");
+check(source.includes("data-idle-action={activeIdleAction}"), "idle action state must be observable on the SVG");
+
+check(!css.includes("cat-listen-left"), "fixed left-ear listening loop must be removed");
+check(!css.includes("cat-listen-right"), "fixed right-ear listening loop must be removed");
+check(!css.includes("cat-ear-inner-listen"), "fixed inner-ear listening loop must be removed");
+check(!css.includes("scaleY(.08)"), "blink must not collapse eyes into dot-like slivers");
+check(css.includes('[data-blinking="true"] .blink-eyelids { opacity: 1; }'), "curved eyelids must appear during a blink");
+for (const emotion of ["alert", "listening", "startled"]) {
+  check(css.includes(`[data-emotion="${emotion}"] .morph-eye`), `${emotion} must target the live morph eyes`);
+}
+for (const action of idleActions) {
+  check(css.includes(`[data-idle-action="${action}"]`), `missing CSS routing for ${action}`);
+  check(app.includes(`${action}: {` ) || app.includes(`"${action}": {`), `missing QA label for ${action}`);
+}
+
+check(workflow.includes("feat/natural-ambient-motions"), "Pages workflow must deploy the QA branch");
+
+if (failures.length) {
+  console.error(`Motion verification failed (${failures.length}):`);
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exitCode = 1;
+} else {
+  console.log(`Motion verification passed: ${emotions.length} emotions, ${idleActions.length} idle actions, random blink/ear schedulers, petting hitbox, and Pages branch routing.`);
+}

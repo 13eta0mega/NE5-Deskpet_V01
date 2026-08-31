@@ -38,12 +38,65 @@ export const EMOTIONS = [
   "crying",
 ] as const;
 export const COATS = ["greeny", "cheese", "calico", "black", "custom"] as const;
+export const IDLE_ACTIONS = [
+  "air-punch",
+  "sleep",
+  "stretch",
+  "groom",
+  "yawn",
+  "knead",
+  "butterfly",
+] as const;
 
 export type Emotion = (typeof EMOTIONS)[number];
 export type CoatPreset = (typeof COATS)[number];
+export type IdleAction = "none" | (typeof IDLE_ACTIONS)[number];
 export type EasingPreset = "ease-in-out" | "snappy" | "bouncy" | "dreamy";
 export type IdleAnchor = "bottom-center" | "center" | "top-center";
 export type GreusCatHandle = { transitionTo: (emotion: Emotion) => void };
+
+export const BLINK_DELAY_RANGE_MS = [3000, 6000] as const;
+export const LISTENING_EAR_DELAY_RANGE_MS = [2000, 5000] as const;
+export const BLINK_HOLD_MS = 230;
+
+const IDLE_EAR_DELAY_RANGE_MS = [9000, 18000] as const;
+const EAR_TWITCH_DURATION_MS = 780;
+const DEFAULT_IDLE_ACTION_DELAY_MS = 12000;
+const IDLE_ACTION_DURATION_MS: Record<(typeof IDLE_ACTIONS)[number], number> = {
+  "air-punch": 2800,
+  sleep: 6500,
+  stretch: 3300,
+  groom: 4400,
+  yawn: 3400,
+  knead: 4600,
+  butterfly: 5400,
+};
+
+function randomUnit() {
+  if (typeof window !== "undefined" && window.crypto?.getRandomValues) {
+    const sample = new Uint32Array(1);
+    window.crypto.getRandomValues(sample);
+    return sample[0] / 0x1_0000_0000;
+  }
+  return Math.random();
+}
+
+function randomBetween([minimum, maximum]: readonly [number, number]) {
+  return minimum + (maximum - minimum) * randomUnit();
+}
+
+function shuffledIdleActions() {
+  const result = [...IDLE_ACTIONS];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(randomUnit() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
+}
+
+function prefersReducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 type Shape = number[];
 type FacePose = {
@@ -144,7 +197,10 @@ function facePoseFor(emotion: Emotion): FacePose {
   } else if (["sleepy", "proud", "relaxed", "laughing"].includes(emotion)) {
     leftEye = crescentShape(103, 124, 14, 4.2, 0);
     rightEye = crescentShape(137, 124, 14, 4.2, 0);
-  } else if (["tired", "hunting", "annoyed"].includes(emotion)) {
+  } else if (emotion === "hunting") {
+    leftEye = ellipseShape(103, 128, 5.7, 2.25);
+    rightEye = ellipseShape(137, 128, 5.7, 2.25);
+  } else if (["tired", "annoyed"].includes(emotion)) {
     leftEye = crescentShape(103, 125, 14, 4.8, .5);
     rightEye = crescentShape(137, 125, 14, 4.8, -.5);
   } else if (["sad", "disappointed"].includes(emotion)) {
@@ -217,7 +273,12 @@ type GreusCatProps = {
   easing?: EasingPreset;
   durationMs?: number;
   idleAnchor?: IdleAnchor;
+  idleAction?: IdleAction;
+  enableIdleActions?: boolean;
+  idleActionDelayMs?: number;
+  forceBlink?: boolean;
   onEmotionChange?: (emotion: Emotion) => void;
+  onIdleActionChange?: (action: IdleAction) => void;
 };
 
 export const CAT_PALETTES: Record<Exclude<CoatPreset, "custom">, CatPalette> = {
@@ -293,7 +354,12 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       easing = "ease-in-out",
       durationMs = 620,
       idleAnchor = "bottom-center",
+      idleAction,
+      enableIdleActions = true,
+      idleActionDelayMs = DEFAULT_IDLE_ACTION_DELAY_MS,
+      forceBlink,
       onEmotionChange,
+      onIdleActionChange,
     },
     ref,
   ) {
@@ -301,10 +367,22 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const [blinking, setBlinking] = useState(false);
     const [tailSlap, setTailSlap] = useState(false);
     const [earTwitch, setEarTwitch] = useState<"none" | "left" | "right" | "both">("none");
+    const [petting, setPetting] = useState(false);
+    const [autoIdleAction, setAutoIdleAction] = useState<IdleAction>("none");
+    const [nextBlinkDelayMs, setNextBlinkDelayMs] = useState(0);
+    const [lastBlinkDurationMs, setLastBlinkDurationMs] = useState(0);
+    const [nextEarDelayMs, setNextEarDelayMs] = useState(0);
     const currentState = useRef<Emotion>(emotion);
+    const autoIdleActionRef = useRef<IdleAction>("none");
+    const idleActionBagRef = useRef<(typeof IDLE_ACTIONS)[number][]>([]);
     const initialFace = useRef(facePoseFor(emotion));
     const liveFace = useRef<FacePose>(facePoseFor(emotion));
     const faceFrame = useRef(0);
+    const idleAmplitudeFrame = useRef(0);
+    const idleAmplitudeReturnTimer = useRef(0);
+    const idleAmplitude = useRef(1);
+    const hasMounted = useRef(false);
+    const svgRef = useRef<SVGSVGElement>(null);
     const leftEyePathRef = useRef<SVGPathElement>(null);
     const rightEyePathRef = useRef<SVGPathElement>(null);
     const leftEyeLinePathRef = useRef<SVGPathElement>(null);
@@ -323,20 +401,72 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const palette = coat === "custom" ? customPalette(customColor) : CAT_PALETTES[coat];
     const ratio = Math.max(.78, Math.min(1.08, bodyRatio));
     const level = Math.max(0, Math.min(1, speechLevel));
+    const activeIdleAction = idleAction ?? autoIdleAction;
+    const renderedBlink = forceBlink ?? blinking;
     const usesOmegaMask = isSpeaking || ["happy", "playful", "excited", "affectionate", "love", "laughing"].includes(visualEmotion);
 
+    const setAutomaticIdleAction = (next: IdleAction) => {
+      autoIdleActionRef.current = next;
+      setAutoIdleAction(next);
+      onIdleActionChange?.(next);
+    };
+
     const transitionTo = (next: Emotion) => {
+      if (autoIdleActionRef.current !== "none") setAutomaticIdleAction("none");
       currentState.current = next;
       setVisualEmotion(next);
       onEmotionChange?.(next);
     };
 
-    useImperativeHandle(ref, () => ({ transitionTo }), [onEmotionChange]);
+    useImperativeHandle(ref, () => ({ transitionTo }), [onEmotionChange, onIdleActionChange]);
 
     useEffect(() => {
       if (emotion !== currentState.current) transitionTo(emotion);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [emotion]);
+
+    useEffect(() => {
+      const svg = svgRef.current;
+      if (!svg) return;
+
+      const applyAmplitude = (value: number) => {
+        idleAmplitude.current = value;
+        svg.style.setProperty("--cat-breathe-scale", String(1 + .02 * value));
+        svg.style.setProperty("--cat-breathe-y", `${-value}px`);
+      };
+
+      if (!hasMounted.current || durationMs <= 0 || prefersReducedMotion()) {
+        hasMounted.current = true;
+        applyAmplitude(1);
+        return;
+      }
+
+      window.cancelAnimationFrame(idleAmplitudeFrame.current);
+      window.clearTimeout(idleAmplitudeReturnTimer.current);
+
+      const tweenAmplitude = (target: number, tweenDuration: number) => {
+        const from = idleAmplitude.current;
+        const startedAt = performance.now();
+        const tick = (now: number) => {
+          const progress = Math.min(1, (now - startedAt) / Math.max(1, tweenDuration));
+          const eased = .5 - Math.cos(Math.PI * progress) / 2;
+          applyAmplitude(from + (target - from) * eased);
+          if (progress < 1) idleAmplitudeFrame.current = window.requestAnimationFrame(tick);
+        };
+        idleAmplitudeFrame.current = window.requestAnimationFrame(tick);
+      };
+
+      const blendDuration = Math.max(80, durationMs * .4);
+      tweenAmplitude(.1, blendDuration);
+      idleAmplitudeReturnTimer.current = window.setTimeout(() => tweenAmplitude(1, blendDuration), durationMs);
+
+      return () => {
+        window.cancelAnimationFrame(idleAmplitudeFrame.current);
+        window.clearTimeout(idleAmplitudeReturnTimer.current);
+      };
+      // The persistent idle phase stays alive; only an actual state transition blends its amplitude.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [visualEmotion]);
 
     useEffect(() => {
       const emotionFace = facePoseFor(visualEmotion);
@@ -387,24 +517,48 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     }, [visualEmotion, durationMs, isSpeaking]);
 
     useEffect(() => {
-      if (visualEmotion === "sleepy") return;
+      if (
+        visualEmotion === "sleepy"
+        || activeIdleAction === "sleep"
+        || activeIdleAction === "yawn"
+        || petting
+        || prefersReducedMotion()
+      ) {
+        setBlinking(false);
+        setNextBlinkDelayMs(0);
+        return;
+      }
       let timer = 0;
       let closeTimer = 0;
+      let gapTimer = 0;
+
       const schedule = () => {
-        timer = window.setTimeout(() => {
+        const delay = randomBetween(BLINK_DELAY_RANGE_MS);
+        setNextBlinkDelayMs(Math.round(delay));
+        timer = window.setTimeout(() => blinkOnce(randomUnit() < .16 ? 2 : 1), delay);
+      };
+
+      const blinkOnce = (remaining: number) => {
+          const blinkStartedAt = performance.now();
           setBlinking(true);
           closeTimer = window.setTimeout(() => {
+            setLastBlinkDurationMs(Math.round(performance.now() - blinkStartedAt));
             setBlinking(false);
-            schedule();
-          }, 125);
-        }, 3000 + Math.random() * 2000);
+            if (remaining > 1) {
+              gapTimer = window.setTimeout(() => blinkOnce(remaining - 1), 145);
+            } else {
+              schedule();
+            }
+          }, BLINK_HOLD_MS);
       };
+
       schedule();
       return () => {
         window.clearTimeout(timer);
         window.clearTimeout(closeTimer);
+        window.clearTimeout(gapTimer);
       };
-    }, [visualEmotion]);
+    }, [visualEmotion, activeIdleAction, petting]);
 
     useEffect(() => {
       if (visualEmotion !== "angry") {
@@ -420,7 +574,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
             setTailSlap(false);
             scheduleStrike();
           }, 1120);
-        }, 2800 + Math.random() * 3200);
+        }, randomBetween([2800, 6000]));
       };
       scheduleStrike();
       return () => {
@@ -430,33 +584,117 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     }, [visualEmotion]);
 
     useEffect(() => {
-      if (visualEmotion !== "idle") {
+      if (
+        !["idle", "listening"].includes(visualEmotion)
+        || activeIdleAction !== "none"
+        || petting
+        || prefersReducedMotion()
+      ) {
         setEarTwitch("none");
+        setNextEarDelayMs(0);
         return;
       }
       let twitchTimer = 0;
       let resetTimer = 0;
       const scheduleTwitch = () => {
+        const range = visualEmotion === "listening" ? LISTENING_EAR_DELAY_RANGE_MS : IDLE_EAR_DELAY_RANGE_MS;
+        const delay = randomBetween(range);
+        setNextEarDelayMs(Math.round(delay));
         twitchTimer = window.setTimeout(() => {
           const options = ["left", "right", "both"] as const;
-          setEarTwitch(options[Math.floor(Math.random() * options.length)]);
+          setEarTwitch(options[Math.floor(randomUnit() * options.length)]);
           resetTimer = window.setTimeout(() => {
             setEarTwitch("none");
             scheduleTwitch();
-          }, 820);
-        }, 20000 + Math.random() * 20000);
+          }, EAR_TWITCH_DURATION_MS);
+        }, delay);
       };
       scheduleTwitch();
       return () => {
         window.clearTimeout(twitchTimer);
         window.clearTimeout(resetTimer);
       };
-    }, [visualEmotion]);
+    }, [visualEmotion, activeIdleAction, petting]);
+
+    useEffect(() => {
+      const shouldRun = enableIdleActions
+        && idleAction === undefined
+        && visualEmotion === "idle"
+        && !isSpeaking
+        && !petting
+        && !prefersReducedMotion();
+
+      if (!shouldRun) {
+        if (autoIdleActionRef.current !== "none") setAutomaticIdleAction("none");
+        return;
+      }
+
+      let scheduleTimer = 0;
+      let actionTimer = 0;
+      let disposed = false;
+
+      const clearTimers = () => {
+        window.clearTimeout(scheduleTimer);
+        window.clearTimeout(actionTimer);
+      };
+
+      const scheduleAction = (delay: number) => {
+        window.clearTimeout(scheduleTimer);
+        scheduleTimer = window.setTimeout(startAction, Math.max(500, delay));
+      };
+
+      const startAction = () => {
+        if (disposed) return;
+        if (idleActionBagRef.current.length === 0) idleActionBagRef.current = shuffledIdleActions();
+        const next = idleActionBagRef.current.shift();
+        if (!next) return;
+        setAutomaticIdleAction(next);
+        actionTimer = window.setTimeout(() => {
+          setAutomaticIdleAction("none");
+          scheduleAction(randomBetween([7000, 14000]));
+        }, IDLE_ACTION_DURATION_MS[next]);
+      };
+
+      const handleActivity = () => {
+        clearTimers();
+        if (autoIdleActionRef.current !== "none") setAutomaticIdleAction("none");
+        scheduleAction(idleActionDelayMs);
+      };
+
+      const passive = { passive: true } as const;
+      window.addEventListener("pointermove", handleActivity, passive);
+      window.addEventListener("pointerdown", handleActivity, passive);
+      window.addEventListener("keydown", handleActivity);
+      window.addEventListener("wheel", handleActivity, passive);
+      window.addEventListener("touchstart", handleActivity, passive);
+      scheduleAction(idleActionDelayMs);
+
+      return () => {
+        disposed = true;
+        clearTimers();
+        window.removeEventListener("pointermove", handleActivity);
+        window.removeEventListener("pointerdown", handleActivity);
+        window.removeEventListener("keydown", handleActivity);
+        window.removeEventListener("wheel", handleActivity);
+        window.removeEventListener("touchstart", handleActivity);
+      };
+      // The callback is deliberately sampled with the scheduler lifecycle.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [enableIdleActions, idleAction, visualEmotion, isSpeaking, petting, idleActionDelayMs]);
+
+    const beginPetting = () => {
+      if (autoIdleActionRef.current !== "none") setAutomaticIdleAction("none");
+      setPetting(true);
+    };
+
+    const endPetting = () => setPetting(false);
 
     const style = {
       "--cat-duration": `${durationMs}ms`,
       "--cat-ease": EASING[easing],
       "--cat-anchor": ANCHOR[idleAnchor],
+      "--cat-breathe-scale": 1.02,
+      "--cat-breathe-y": "-1px",
       "--cat-body-ratio": ratio,
       "--cat-tail-y": `${(1 - ratio) * 42}px`,
       "--cat-mouth-mid": .5 + level * .45,
@@ -476,6 +714,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
 
     return (
       <svg
+        ref={svgRef}
         className={`greus-cat ${className}`}
         style={style}
         viewBox="0 0 240 240"
@@ -486,9 +725,15 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         data-emotion={visualEmotion}
         data-coat={coat}
         data-speaking={isSpeaking ? "true" : "false"}
-        data-blinking={blinking ? "true" : "false"}
+        data-blinking={renderedBlink ? "true" : "false"}
+        data-blink-hold-ms={BLINK_HOLD_MS}
+        data-last-blink-duration-ms={lastBlinkDurationMs || undefined}
+        data-next-blink-ms={nextBlinkDelayMs || undefined}
         data-tail-slap={tailSlap ? "true" : "false"}
         data-ear-twitch={earTwitch}
+        data-next-ear-ms={nextEarDelayMs || undefined}
+        data-petting={petting ? "true" : "false"}
+        data-idle-action={activeIdleAction}
         data-body-ratio={ratio.toFixed(2)}
         data-speech-level={level.toFixed(2)}
       >
@@ -655,6 +900,17 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
                   </g>
                   <path ref={leftEyeLinePathRef} className="morph-eye-line morph-eye-line-left" d={openPath(initialFace.current.leftEyeLine)} fill="none" stroke="var(--cat-face)" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
                   <path ref={rightEyeLinePathRef} className="morph-eye-line morph-eye-line-right" d={openPath(initialFace.current.rightEyeLine)} fill="none" stroke="var(--cat-face)" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                  <g
+                    className="blink-eyelids"
+                    data-testid="blink-eyelids"
+                    fill="none"
+                    stroke="var(--cat-face)"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  >
+                    <path className="blink-eyelid blink-eyelid-left" d="M96 127.2 C99.2 130.4 106.8 130.4 110 127.2" />
+                    <path className="blink-eyelid blink-eyelid-right" d="M130 127.2 C133.2 130.4 140.8 130.4 144 127.2" />
+                  </g>
                   <path ref={leftBrowPathRef} className="morph-brow morph-brow-left" d={browPath(initialFace.current.leftBrow)} fill="none" stroke="var(--cat-face)" strokeWidth="2.8" strokeLinecap="round" />
                   <path ref={rightBrowPathRef} className="morph-brow morph-brow-right" d={browPath(initialFace.current.rightBrow)} fill="none" stroke="var(--cat-face)" strokeWidth="2.8" strokeLinecap="round" />
                   <g className="morph-mouth-clip" clipPath={usesOmegaMask ? `url(#${mouthClipId})` : undefined}>
@@ -664,6 +920,21 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
                     </g>
                   </g>
                   <path ref={mouthLinePathRef} className="morph-mouth-line" d={openPath(initialFace.current.mouthLine)} fill="none" stroke="var(--cat-face)" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                </g>
+
+                <g className="interaction-face interaction-face-petting" fill="none" stroke="var(--cat-face)" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M96 126 Q103 132 110 126 M130 126 Q137 132 144 126" strokeWidth="2.9" />
+                  <path d="M112 139 Q116 145 120 139 Q124 145 128 139" strokeWidth="2.7" />
+                </g>
+                <g className="interaction-face interaction-face-sleep" fill="none" stroke="var(--cat-face)" strokeLinecap="round">
+                  <path d="M96 126 Q103 132 110 126 M130 126 Q137 132 144 126" strokeWidth="2.8" />
+                  <ellipse cx="120" cy="144" rx="3.7" ry="4.8" fill="var(--cat-face)" stroke="none" />
+                  <ellipse cx="120" cy="146" rx="1.9" ry="2.4" fill="var(--cat-ear)" stroke="none" />
+                </g>
+                <g className="interaction-face interaction-face-yawn" fill="none" stroke="var(--cat-face)" strokeLinecap="round">
+                  <path d="M96 126 Q103 132 110 126 M130 126 Q137 132 144 126" strokeWidth="2.8" />
+                  <ellipse cx="120" cy="145" rx="7.2" ry="8.5" fill="var(--cat-face)" stroke="none" />
+                  <ellipse cx="120" cy="149" rx="4.3" ry="2.7" fill="var(--cat-ear)" stroke="none" />
                 </g>
                 </g>
               </g>
@@ -695,7 +966,46 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
                   <path className="tremble tremble-right-bottom" d="M193 133 Q199 139 195 145 Q201 151 197 158" />
                 </g>
                 <g className="effect effect-crying" fill="#64c3ff" stroke="#2f94df" strokeWidth="1"><path d="M103 134 C100 141 100 148 103 150 C106 148 106 141 103 134 Z M137 134 C134 141 134 148 137 150 C140 148 140 141 137 134 Z M51 108 C43 113 44 121 52 121 C57 118 57 112 51 108 Z M189 108 C183 112 183 118 188 121 C196 121 197 113 189 108 Z" /></g>
+                <g className="effect idle-effect idle-effect-petting" fill="#ff4f7b">
+                  <path d="M76 76 C69 71 72 64 78 68 C83 62 90 68 85 74 L77 82 Z" />
+                  <path d="M164 69 C158 64 161 58 166 62 C171 56 178 62 173 69 L165 77 Z" />
+                </g>
+                <g className="effect idle-effect idle-effect-punch" fill="#ffc83d">
+                  <path className="punch-impact punch-impact-left" d="M45 119 L50 127 L60 124 L55 133 L62 141 L51 138 L46 147 L43 137 L33 138 L40 130 L34 122 Z" />
+                  <path className="punch-impact punch-impact-right" d="M195 119 L190 127 L180 124 L185 133 L178 141 L189 138 L194 147 L197 137 L207 138 L200 130 L206 122 Z" />
+                </g>
+                <g className="effect idle-effect idle-effect-stretch" fill="none" stroke="#ffb94d" strokeWidth="2.2" strokeLinecap="round">
+                  <path d="M50 177 L40 184 M55 183 L48 193 M190 177 L200 184 M185 183 L192 193" />
+                </g>
+                <g className="effect idle-effect idle-effect-groom" fill="#7fd5ff">
+                  <path d="M75 112 C70 118 71 123 75 124 C79 122 79 117 75 112 Z" />
+                  <path d="M84 104 C80 109 81 113 84 114 C87 112 87 108 84 104 Z" />
+                </g>
+                <g className="effect idle-effect idle-effect-yawn" fill="#d8edff" stroke="#8db9da" strokeWidth="1.5">
+                  <path d="M165 130 C169 125 176 127 176 132 C182 131 186 135 184 140 C181 144 174 144 171 141 C166 143 161 139 163 135 C159 133 161 130 165 130 Z" />
+                </g>
+                <g className="effect idle-effect idle-effect-butterfly" stroke="#40364f" strokeWidth="1.2" strokeLinejoin="round">
+                  <path className="butterfly-wing butterfly-wing-left" d="M181 98 C169 91 169 105 180 108 C175 118 187 117 188 107 Z" fill="#ff75a7" />
+                  <path className="butterfly-wing butterfly-wing-right" d="M189 99 C200 91 202 104 190 108 C197 116 185 118 183 107 Z" fill="#8cdcff" />
+                  <path d="M184 98 Q187 104 185 112" fill="none" strokeLinecap="round" />
+                </g>
               </g>
+
+              <ellipse
+                className="head-pet-hitbox"
+                data-testid="head-pet-hitbox"
+                cx="120"
+                cy="105"
+                rx="58"
+                ry="55"
+                fill="transparent"
+                pointerEvents="all"
+                onPointerEnter={beginPetting}
+                onPointerLeave={endPetting}
+                onPointerDown={beginPetting}
+                onPointerUp={endPetting}
+                onPointerCancel={endPetting}
+              />
             </g>
           </g>
         </g>

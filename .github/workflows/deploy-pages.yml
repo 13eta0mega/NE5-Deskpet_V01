@@ -2,7 +2,7 @@ name: Deploy Greus Cat to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/natural-ambient-motions]
   workflow_dispatch:
 
 permissions:
