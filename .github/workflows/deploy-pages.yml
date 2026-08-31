@@ -48,9 +48,10 @@ jobs:
 
   deploy:
     environment:
-      # GitHub Pages has one public site per repository. The requested QA branch
-      # therefore updates that same site so it can be checked directly on mobile.
-      name: github-pages
+      # Main keeps the protected production environment. Feature branches use
+      # the repository's existing QA environment, which is allowed to publish
+      # the same Pages site for direct mobile review.
+      name: ${{ github.ref_name == 'main' && 'github-pages' || 'github-pages-motion-qa' }}
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build

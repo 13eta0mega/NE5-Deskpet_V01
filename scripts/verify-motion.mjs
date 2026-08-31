@@ -64,7 +64,7 @@ for (const action of idleActions) {
 check(app.includes("04 · IDLE ACTIONS"), "idle-action preview controls are missing");
 check(!app.includes("둥근 몸 하나. 스물여섯 가지 신호."), "obsolete lower marketing section must be removed");
 check(workflow.includes("feat/interaction-emotion-polish-20260831"), "Pages workflow must deploy the current QA branch");
-check(workflow.includes("name: github-pages"), "Pages QA branch must target the repository Pages environment");
+check(workflow.includes("github-pages-motion-qa"), "Pages feature branch must target the allowed motion QA environment");
 
 if (failures.length) {
   console.error(`Motion verification failed (${failures.length}):`);
