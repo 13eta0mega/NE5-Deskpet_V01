@@ -48,7 +48,9 @@ jobs:
 
   deploy:
     environment:
-      name: github-pages
+      # Keep the protected production environment for main while allowing this
+      # review branch to publish the requested live motion QA build.
+      name: ${{ github.ref_name == 'main' && 'github-pages' || 'github-pages-motion-qa' }}
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
@@ -56,4 +58,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
