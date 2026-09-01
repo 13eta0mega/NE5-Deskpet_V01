@@ -170,6 +170,11 @@ const closedEyeLineShape = (cx: number, cy: number, width = 14, depth = 4.2): Sh
   cx - width * .34, cy + depth * .72, cx - width * .17, cy + depth, cx, cy + depth,
   cx + width * .17, cy + depth, cx + width * .34, cy + depth * .72, cx + width / 2, cy,
 ];
+const smugEyeLineShape = (cx: number, cy: number, tilt = 0): Shape => [
+  cx - 7.5, cy + tilt / 2,
+  cx - 5.2, cy + .7 + tilt * .28, cx - 2.4, cy + 1.7 + tilt * .12, cx, cy + 1.8,
+  cx + 2.4, cy + 1.7 - tilt * .12, cx + 5.2, cy + .7 - tilt * .28, cx + 7.5, cy - tilt / 2,
+];
 const CAT_MOUTH = lineShape(111.5, 139, 114, 143.5, 117, 145, 120, 139, 123, 145, 126, 143.5, 128.5, 139);
 const FROWN_MOUTH = lineShape(113, 147, 115, 143, 117, 139, 120, 139, 123, 139, 125, 143, 127, 147);
 const STRAIGHT_MOUTH = lineShape(114, 143, 116, 143, 118, 143, 120, 143, 122, 143, 124, 143, 126, 143);
@@ -233,8 +238,10 @@ function facePoseFor(emotion: Emotion): FacePose {
     leftEye = ellipseShape(103, 126.5, 5.5, 6.1);
     rightEye = ellipseShape(137, 126.5, 5.5, 6.1);
   } else if (emotion === "smug") {
-    leftEye = crescentShape(103, 123.5, 15, 3.2, -.7);
-    rightEye = crescentShape(137, 124.2, 15, 3.2, .7);
+    leftEye = ellipseShape(103, 127, 0, 0);
+    rightEye = ellipseShape(137, 127, 0, 0);
+    leftEyeLine = smugEyeLineShape(103, 123.7, -.8);
+    rightEyeLine = smugEyeLineShape(137, 124.1, .8);
   } else if (emotion === "annoyed") {
     leftEye = ellipseShape(103, 128, 4.8, 5.4);
     rightEye = ellipseShape(137, 128, 4.8, 5.4);
@@ -437,10 +444,25 @@ type EyeFamily = "round" | "line" | "heart" | "crescent";
 
 function eyeFamily(emotion: Emotion): EyeFamily {
   if (emotion === "love") return "heart";
-  if (["playful", "excited", "laughing", "wink", "sleepy", "relaxed", "affectionate"].includes(emotion)) return "line";
-  if (["tired", "disappointed", "smug"].includes(emotion)) return "crescent";
+  if (["playful", "excited", "laughing", "wink", "sleepy", "relaxed", "affectionate", "smug"].includes(emotion)) return "line";
+  if (["tired", "disappointed"].includes(emotion)) return "crescent";
   return "round";
 }
+
+function stagedEyeFamily(emotion: Emotion, activeIdleAction: IdleAction, petting: boolean): EyeFamily {
+  if (petting && emotion !== "love" && emotion !== "proud") return "line";
+  if (["sleep", "stretch", "groom", "yawn"].includes(activeIdleAction)) return "line";
+  return eyeFamily(emotion);
+}
+
+const hasVisibleEyeLine = (shape: Shape) => shape.some((value, index) => Math.abs(value - shape[index % 2]) > .01);
+
+function stagedEyeSignature(emotion: Emotion, activeIdleAction: IdleAction, petting: boolean) {
+  const pose = stagedFacePose(emotion, activeIdleAction, petting, false);
+  return `${stagedEyeFamily(emotion, activeIdleAction, petting)}:${hasVisibleEyeLine(pose.leftEyeLine) ? 1 : 0}:${hasVisibleEyeLine(pose.rightEyeLine) ? 1 : 0}`;
+}
+
+const FACE_BRIDGE_RELEASE_RATIO = .72;
 
 const ANCHOR: Record<IdleAnchor, string> = {
   "bottom-center": "120px 211px",
@@ -529,6 +551,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const transitionToken = useRef(0);
     const transitionCompleteTimer = useRef(0);
     const bridgeReleaseTimer = useRef(0);
+    const bridgeToken = useRef(0);
     const pettingIntentTimer = useRef(0);
     const pettingReleaseTimer = useRef(0);
     const microphoneEarTimer = useRef(0);
@@ -538,6 +561,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const idleActionBagRef = useRef<(typeof IDLE_ACTIONS)[number][]>([]);
     const initialFace = useRef(facePoseFor(emotion));
     const liveFace = useRef<FacePose>(facePoseFor(emotion));
+    const currentEyeSignature = useRef(stagedEyeSignature(emotion, "none", false));
     const faceFrame = useRef(0);
     const idleAmplitudeFrame = useRef(0);
     const idleAmplitudeReturnTimer = useRef(0);
@@ -576,30 +600,18 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
 
     const transitionTo = (next: Emotion) => {
       if (autoIdleActionRef.current !== "none") setAutomaticIdleAction("none");
-      const sourceFamily = eyeFamily(currentTarget.current);
-      const targetFamily = eyeFamily(next);
-      const shouldBridge = durationMs > 0 && sourceFamily !== targetFamily;
       const token = ++transitionToken.current;
       window.clearTimeout(transitionCompleteTimer.current);
-      window.clearTimeout(bridgeReleaseTimer.current);
-      setFaceBridging(shouldBridge);
-      if (shouldBridge) {
-        bridgeReleaseTimer.current = window.setTimeout(() => {
-          if (transitionToken.current === token) setFaceBridging(false);
-        }, durationMs * .55);
-      }
       currentTarget.current = next;
       setVisualEmotion(next);
       onEmotionChange?.(next);
       if (durationMs <= 0 || prefersReducedMotion()) {
         currentState.current = next;
-        setFaceBridging(false);
         onEmotionChangeComplete?.(next);
       } else {
         transitionCompleteTimer.current = window.setTimeout(() => {
           if (transitionToken.current !== token) return;
           currentState.current = next;
-          setFaceBridging(false);
           onEmotionChangeComplete?.(next);
         }, durationMs);
       }
@@ -620,6 +632,20 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       if (emotion !== currentTarget.current) transitionTo(emotion);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [emotion]);
+
+    useEffect(() => {
+      const nextSignature = stagedEyeSignature(visualEmotion, activeIdleAction, petting);
+      const shouldBridge = durationMs > 0 && !prefersReducedMotion() && currentEyeSignature.current !== nextSignature;
+      currentEyeSignature.current = nextSignature;
+      if (!shouldBridge) return;
+
+      const token = ++bridgeToken.current;
+      window.clearTimeout(bridgeReleaseTimer.current);
+      setFaceBridging(true);
+      bridgeReleaseTimer.current = window.setTimeout(() => {
+        if (bridgeToken.current === token) setFaceBridging(false);
+      }, durationMs * FACE_BRIDGE_RELEASE_RATIO);
+    }, [visualEmotion, activeIdleAction, petting, durationMs]);
 
     useEffect(() => {
       const svg = svgRef.current;
@@ -992,6 +1018,9 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         data-speaking={isSpeaking ? "true" : "false"}
         data-blinking={renderedBlink ? "true" : "false"}
         data-face-bridge={faceBridging ? "true" : "false"}
+        data-eye-family={stagedEyeFamily(visualEmotion, activeIdleAction, petting)}
+        data-left-eye-line={hasVisibleEyeLine(stagedFacePose(visualEmotion, activeIdleAction, petting, false).leftEyeLine) ? "true" : "false"}
+        data-right-eye-line={hasVisibleEyeLine(stagedFacePose(visualEmotion, activeIdleAction, petting, false).rightEyeLine) ? "true" : "false"}
         data-blink-hold-ms={BLINK_HOLD_MS}
         data-last-blink-duration-ms={lastBlinkDurationMs || undefined}
         data-next-blink-ms={nextBlinkDelayMs || undefined}
@@ -1260,9 +1289,21 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
                   <path className="punch-impact punch-impact-left" d="M45 119 L50 127 L60 124 L55 133 L62 141 L51 138 L46 147 L43 137 L33 138 L40 130 L34 122 Z" />
                   <path className="punch-impact punch-impact-right" d="M195 119 L190 127 L180 124 L185 133 L178 141 L189 138 L194 147 L197 137 L207 138 L200 130 L206 122 Z" />
                 </g>
-                <g className="effect idle-effect idle-effect-stretch" fill="#fff7de" stroke="#e6c86c" strokeWidth="1.25" strokeLinejoin="round">
-                  <g className="stretch-puff stretch-puff-left"><circle cx="42" cy="185" r="4.7" /><circle cx="49" cy="182" r="6" /><circle cx="56" cy="186" r="4.4" /></g>
-                  <g className="stretch-puff stretch-puff-right"><circle cx="184" cy="186" r="4.4" /><circle cx="191" cy="182" r="6" /><circle cx="198" cy="185" r="4.7" /></g>
+                <g className="effect idle-effect idle-effect-stretch" stroke="#7b523f" strokeWidth="1.15" strokeLinejoin="round">
+                  <g className="stretch-paw-print stretch-paw-print-left">
+                    <path d="M43 189 C39.5 186.2 40.4 181.8 44.2 180.8 C47.8 179.8 50.6 182.6 49.7 186.1 C48.7 189.7 46.2 191.4 43 189 Z" fill="#f5a4ae" />
+                    <ellipse cx="36.9" cy="180.6" rx="2.45" ry="3.2" transform="rotate(-25 36.9 180.6)" fill="#ffbac2" />
+                    <ellipse cx="42.5" cy="176.8" rx="2.5" ry="3.25" transform="rotate(-8 42.5 176.8)" fill="#ffbac2" />
+                    <ellipse cx="48.7" cy="177.2" rx="2.5" ry="3.25" transform="rotate(10 48.7 177.2)" fill="#ffbac2" />
+                    <ellipse cx="54" cy="181.4" rx="2.4" ry="3.1" transform="rotate(27 54 181.4)" fill="#ffbac2" />
+                  </g>
+                  <g className="stretch-paw-print stretch-paw-print-right">
+                    <path d="M197 189 C200.5 186.2 199.6 181.8 195.8 180.8 C192.2 179.8 189.4 182.6 190.3 186.1 C191.3 189.7 193.8 191.4 197 189 Z" fill="#f5a4ae" />
+                    <ellipse cx="203.1" cy="180.6" rx="2.45" ry="3.2" transform="rotate(25 203.1 180.6)" fill="#ffbac2" />
+                    <ellipse cx="197.5" cy="176.8" rx="2.5" ry="3.25" transform="rotate(8 197.5 176.8)" fill="#ffbac2" />
+                    <ellipse cx="191.3" cy="177.2" rx="2.5" ry="3.25" transform="rotate(-10 191.3 177.2)" fill="#ffbac2" />
+                    <ellipse cx="186" cy="181.4" rx="2.4" ry="3.1" transform="rotate(-27 186 181.4)" fill="#ffbac2" />
+                  </g>
                 </g>
                 <g className="effect idle-effect idle-effect-groom" fill="#7fd5ff">
                   <path d="M75 112 C70 118 71 123 75 124 C79 122 79 117 75 112 Z" />

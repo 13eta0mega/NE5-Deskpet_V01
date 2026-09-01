@@ -62,6 +62,14 @@ check(source.includes("microphoneLevelRef.current >= MICROPHONE_TRIGGER_THRESHOL
 check(source.includes('data-microphone-threshold={MICROPHONE_TRIGGER_THRESHOLD'), "microphone threshold must be observable on the SVG");
 check(source.includes('data-heart-kind="chubby"'), "emotion hearts need the rounded cute-heart artwork");
 check(source.includes('className="face-detail face-detail-proud"'), "proud star-eye highlights are missing");
+check(source.includes("smugEyeLineShape"), "smug eyes must use clean stroked lids without pupil remnants");
+check(source.includes("FACE_BRIDGE_RELEASE_RATIO = .72"), "eye-family bridge must cover the tiny-pupil phase");
+check(source.includes("stagedEyeSignature"), "per-eye silhouette changes must use the natural eyelid bridge");
+check(source.includes('data-left-eye-line={hasVisibleEyeLine'), "collapsed left eye lines must be explicitly hidden");
+check(source.includes('data-right-eye-line={hasVisibleEyeLine'), "collapsed right eye lines must be explicitly hidden");
+check(source.includes('className="stretch-paw-print stretch-paw-print-left"'), "stretch needs a left paw-pad mark");
+check(source.includes('className="stretch-paw-print stretch-paw-print-right"'), "stretch needs a right paw-pad mark");
+check(!source.includes('className="stretch-puff'), "legacy stretch smoke puffs must be removed");
 check(source.includes('className="effect effect-playful-star"'), "playful reference star is missing");
 check(source.includes('className="face-detail face-detail-sad"'), "sad tear must be anchored to the face");
 check(source.includes('className="tail-motion"'), "tail needs a nested motion layer for smooth state transitions");
@@ -85,6 +93,10 @@ check(css.includes("-webkit-touch-callout: none"), "mobile touch callout must be
 check(css.includes("touch-action: pan-y"), "page-safe touch behavior is missing");
 check(css.includes(".canvas-effects > .effect:not(.idle-effect)"), "petting must replace, not stack, canvas emotion effects");
 check(css.includes('[data-face-bridge="true"] .blink-eyelids'), "face bridge must render natural curved eyelids");
+check(css.includes('[data-left-eye-line="true"] .morph-eye-line-left'), "visible left eye line routing is missing");
+check(css.includes('[data-right-eye-line="true"] .morph-eye-line-right'), "visible right eye line routing is missing");
+check(css.includes('transition-delay: calc(var(--cat-duration) * .78)'), "proud eye stars must wait until round eyes have opened");
+check(css.includes("cat-action-stretch-paws"), "stretch paw-pad reveal animation is missing");
 check(css.includes('[data-emotion="thinking"] :is(.effect-thinking, .effect-thinking-hand)'), "thinking cloud and chin paw must be visible");
 check(css.includes('[data-emotion="affectionate"] .effect-affectionate'), "affectionate must have a distinct subtle heart cue");
 check(css.includes('[data-emotion="playful"] .effect-playful-star'), "playful star must animate outside the body rig");
@@ -112,6 +124,7 @@ check(app.includes('searchParams.get("mic") === "1"'), "microphone QA capture ro
 check(workflow.includes("feat/natural-petting-listening-mic-20260901"), "Pages workflow must deploy the microphone QA branch");
 check(workflow.includes("feat/emotion-idle-motion-polish-20260902"), "Pages workflow must deploy the current emotion polish branch");
 check(workflow.includes("feat/character-motion-clarity-polish-20260902"), "Pages workflow must deploy the character motion clarity branch");
+check(workflow.includes("feat/eye-transition-paw-polish-20260902"), "Pages workflow must deploy the eye transition and paw polish branch");
 check(!app.includes("둥근 몸 하나. 스물여섯 가지 신호."), "obsolete lower marketing section must be removed");
 check(workflow.includes("feat/svg-motion-guide-implementation-20260901"), "Pages workflow must deploy the current QA branch");
 check(workflow.includes("github-pages-motion-qa"), "Pages feature branch must target the allowed motion QA environment");

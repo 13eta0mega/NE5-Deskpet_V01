@@ -353,7 +353,7 @@ export default function App() {
         <aside className="control-panel">
           <div className="panel-title">
             <span>CAT ANIMATOR</span>
-            <b>v3.7</b>
+            <b>v3.8</b>
           </div>
 
           <section>

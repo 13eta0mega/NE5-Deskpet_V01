@@ -2,7 +2,7 @@ name: Deploy Greus Cat to GitHub Pages
 
 on:
   push:
-    branches: [main, feat/natural-ambient-motions, feat/interaction-emotion-polish-20260831, feat/svg-motion-guide-implementation-20260901, feat/natural-petting-listening-mic-20260901, feat/emotion-idle-motion-polish-20260902, feat/character-motion-clarity-polish-20260902]
+    branches: [main, feat/natural-ambient-motions, feat/interaction-emotion-polish-20260831, feat/svg-motion-guide-implementation-20260901, feat/natural-petting-listening-mic-20260901, feat/emotion-idle-motion-polish-20260902, feat/character-motion-clarity-polish-20260902, feat/eye-transition-paw-polish-20260902]
   workflow_dispatch:
 
 permissions:
