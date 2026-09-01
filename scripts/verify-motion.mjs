@@ -60,6 +60,9 @@ check(source.includes("MICROPHONE_EAR_SAMPLE_RANGE_MS = [1000, 3000]"), "microph
 check(source.includes("MICROPHONE_TRIGGER_THRESHOLD = .18"), "microphone ear twitch needs a voice threshold");
 check(source.includes("microphoneLevelRef.current >= MICROPHONE_TRIGGER_THRESHOLD"), "microphone sampling must gate ear twitches by voice level");
 check(source.includes('data-microphone-threshold={MICROPHONE_TRIGGER_THRESHOLD'), "microphone threshold must be observable on the SVG");
+check(source.includes('id={speakingMouthClipId}'), "speaking mouth needs a lower-lip clip path");
+check(source.includes('clipPath={isSpeaking && activeIdleAction !== "yawn" ? `url(#${speakingMouthClipId})`'), "speaking mouth clip must activate only while talking outside yawn");
+check(source.includes('"--cat-mouth-soft-y"'), "speech openness must control the soft mouth position");
 check(source.includes('data-heart-kind="chubby"'), "emotion hearts need the rounded cute-heart artwork");
 check(source.includes('className="face-detail face-detail-proud"'), "proud star-eye highlights are missing");
 check(source.includes("smugEyeLineShape"), "smug eyes must use clean stroked lids without pupil remnants");
@@ -93,6 +96,9 @@ check(css.includes("-webkit-touch-callout: none"), "mobile touch callout must be
 check(css.includes("touch-action: pan-y"), "page-safe touch behavior is missing");
 check(css.includes(".canvas-effects > .effect:not(.idle-effect)"), "petting must replace, not stack, canvas emotion effects");
 check(css.includes('[data-face-bridge="true"] .blink-eyelids'), "face bridge must render natural curved eyelids");
+check(css.includes('translateY(var(--cat-mouth-soft-y))'), "talk cycle must not use a fixed opening at zero speech level");
+check(css.includes('scaleY(var(--cat-mouth-lip-open))'), "talking lip compression must follow speech openness");
+check(css.includes('[data-speaking="true"]:not([data-idle-action="yawn"]) .morph-mouth-opening'), "yawn must not inherit the speech mouth cycle");
 check(css.includes('[data-left-eye-line="true"] .morph-eye-line-left'), "visible left eye line routing is missing");
 check(css.includes('[data-right-eye-line="true"] .morph-eye-line-right'), "visible right eye line routing is missing");
 check(css.includes('transition-delay: calc(var(--cat-duration) * .78)'), "proud eye stars must wait until round eyes have opened");
