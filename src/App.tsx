@@ -35,6 +35,7 @@ const emotionLabel: Record<Emotion, { ko: string; en: string }> = {
   love: { ko: "사랑", en: "LOVE" },
   wink: { ko: "윙크", en: "WINK" },
   proud: { ko: "뿌듯", en: "PROUD" },
+  smug: { ko: "능글", en: "SMUG" },
   thinking: { ko: "고민", en: "THINKING" },
   confused: { ko: "혼란", en: "CONFUSED" },
   disappointed: { ko: "실망", en: "DISAPPOINTED" },
@@ -76,7 +77,7 @@ function TransitionCapture({ from, to }: { from: Emotion; to: Emotion }) {
     const timer = window.setTimeout(() => setState(to), 80);
     return () => window.clearTimeout(timer);
   }, [to]);
-  return <main className="capture-shell"><GreusCat coat="greeny" bodyRatio={.86} emotion={state} size={430} durationMs={620} enableIdleActions={false} /></main>;
+  return <main className="capture-shell"><GreusCat coat="greeny" bodyRatio={.86} emotion={state} size={430} durationMs={780} enableIdleActions={false} /></main>;
 }
 
 function QaGallery({ mode }: { mode: "emotions" | "actions" }) {
@@ -125,6 +126,8 @@ export default function App() {
   const captureIdleDelay = Number.isFinite(requestedIdleDelay) && requestedIdleDelay > 0 ? Math.max(500, requestedIdleDelay) : 12000;
   const captureSpeaking = searchParams.get("speaking") === "1";
   const captureBlink = searchParams.get("blink") === "1";
+  const captureMicrophone = searchParams.get("mic") === "1";
+  const captureMicrophoneLevel = Math.max(0, Math.min(1, Number(searchParams.get("micLevel") ?? ".7")));
   const captureSpeech = Math.max(0, Math.min(1, Number(searchParams.get("speech") ?? ".72")));
   const rigRef = useRef<GreusCatHandle>(null);
   const [emotion, setEmotion] = useState<Emotion>(captureEmotion ?? "idle");
@@ -138,7 +141,7 @@ export default function App() {
   const [microphoneLevel, setMicrophoneLevel] = useState(0);
   const [microphoneError, setMicrophoneError] = useState("");
   const [easing, setEasing] = useState<EasingPreset>("ease-in-out");
-  const [durationMs, setDurationMs] = useState(620);
+  const [durationMs, setDurationMs] = useState(780);
   const [idleAnchor, setIdleAnchor] = useState<IdleAnchor>("bottom-center");
   const [background, setBackground] = useState("#16181c");
   const [ambientAction, setAmbientAction] = useState<IdleAction>("none");
@@ -270,6 +273,8 @@ export default function App() {
           emotion={captureEmotion}
           isSpeaking={captureSpeaking}
           speechLevel={captureSpeech}
+          microphoneActive={captureMicrophone}
+          microphoneLevel={captureMicrophoneLevel}
           idleAction={captureAction}
           enableIdleActions={captureAuto}
           idleActionDelayMs={captureIdleDelay}
@@ -331,7 +336,7 @@ export default function App() {
             />
             <div className="stage-caption">
               <strong>{coatLabel[coat].en} CAT</strong>
-              <span>{microphoneActive ? `microphone listening · ear response ${Math.round(microphoneLevel * 100)}%` : (idlePreview === "auto" ? ambientAction : idlePreview) === "none" ? "breath · random blink · random ears" : idleActionLabel[(idlePreview === "auto" ? ambientAction : idlePreview) as (typeof IDLE_ACTIONS)[number]].en.toLowerCase()} · {isSpeaking ? "lip sync on" : "lip sync standby"}</span>
+              <span>{microphoneActive ? `microphone listening · voice gate ${Math.round(microphoneLevel * 100)}%` : (idlePreview === "auto" ? ambientAction : idlePreview) === "none" ? "breath · random blink · random ears" : idleActionLabel[(idlePreview === "auto" ? ambientAction : idlePreview) as (typeof IDLE_ACTIONS)[number]].en.toLowerCase()} · {isSpeaking ? "lip sync on" : "lip sync standby"}</span>
             </div>
           </div>
 
@@ -349,7 +354,7 @@ export default function App() {
         <aside className="control-panel">
           <div className="panel-title">
             <span>CAT ANIMATOR</span>
-            <b>v3.5</b>
+            <b>v3.6</b>
           </div>
 
           <section>
@@ -395,14 +400,14 @@ export default function App() {
               <span className="microphone-icon" aria-hidden="true">MIC</span>
               <span>
                 <strong>{microphoneStarting ? "권한 확인 중…" : microphoneActive ? "마이크 입력 중지" : "마이크 입력 시작"}</strong>
-                <small>{microphoneActive ? "소리에 맞춰 귀가 움직입니다" : "브라우저 마이크 권한 사용"}</small>
+                <small>{microphoneActive ? "말소리를 1–3초 간격으로 감지합니다" : "브라우저 마이크 권한 사용"}</small>
               </span>
             </button>
             <div className="microphone-meter" aria-label={`마이크 입력 ${Math.round(microphoneLevel * 100)}%`}>
               <span style={{ transform: `scaleX(${microphoneLevel})` }} />
             </div>
             {microphoneError && <p className="microphone-error" role="alert">{microphoneError}</p>}
-            <p className="control-note">립싱크는 <code>isSpeaking</code>에 연결하고, 마이크 버튼은 실제 주변 소리의 크기에 맞춰 양쪽 귀를 함께 쫑긋이게 합니다.</p>
+            <p className="control-note">립싱크는 <code>isSpeaking</code>에 연결합니다. 마이크는 소리가 기준치를 넘는지 1–3초 무작위 간격으로 확인해 왼쪽·오른쪽·양쪽 귀 중 하나를 실제 고양이처럼 쫑긋입니다.</p>
           </section>
 
           <section>
@@ -419,7 +424,7 @@ export default function App() {
             <label>
               <span>Transition</span>
               <output>{durationMs} ms</output>
-              <input type="range" min="300" max="1500" step="20" value={durationMs} onInput={(event) => setDurationMs(Number(event.currentTarget.value))} />
+              <input type="range" min="420" max="1600" step="20" value={durationMs} onInput={(event) => setDurationMs(Number(event.currentTarget.value))} />
             </label>
             <label>
               <span>Breath anchor</span>
@@ -429,7 +434,7 @@ export default function App() {
                 <option value="top-center">Top center</option>
               </select>
             </label>
-            <p className="control-note">머리 위에 포인터를 0.28초 머물면 완만한 ease-in-out으로 쓰다듬기 모션에 진입합니다. 입력이 12초 이상 없으면 7가지 행동을 중복 없이 섞어 한 번씩 보여줍니다.</p>
+            <p className="control-note">머리 위에 포인터를 0.36초 머물면 동일 얼굴 경로가 완만한 ease-in-out으로 쓰다듬기 표정까지 이어집니다. 입력이 12초 이상 없으면 7가지 행동을 중복 없이 섞어 한 번씩 보여줍니다.</p>
           </section>
 
           <section>
@@ -464,7 +469,7 @@ export default function App() {
 
       <footer>
         <span>GREUS CAT RIG · 2026</span>
-        <span>BREATH 5S · BLINK RANDOM 3–6S · LIVE MIC EAR RESPONSE · {IDLE_ACTIONS.length} IDLE ACTIONS</span>
+        <span>BREATH 5S · BLINK RANDOM 3–6S · VOICE-GATED EAR TWITCH 1–3S · {IDLE_ACTIONS.length} IDLE ACTIONS</span>
       </footer>
     </main>
   );

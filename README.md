@@ -6,7 +6,7 @@
 
 GitHub Pages: https://13eta0mega.github.io/NE5-Deskpet_V01/
 
-감정 26종과 상호작용별 검수 결과: [EMOTION_QA.md](./EMOTION_QA.md)
+감정 27종과 상호작용별 검수 결과: [EMOTION_QA.md](./EMOTION_QA.md)
 
 2026-08-31 상호작용·표정 개선 내역: [MOTION_POLISH_QA.md](./MOTION_POLISH_QA.md)
 
@@ -17,13 +17,13 @@ GitHub Pages: https://13eta0mega.github.io/NE5-Deskpet_V01/
 ## 포함 항목
 
 - 고양이 코트: `greeny`, `cheese`, `calico`, `black`, `custom`
-- 실제 고양이 몸짓 기반 기존 상태 17종은 그대로 유지하고, 레퍼런스 기반 9종(`laughing`, `love`, `wink`, `proud`, `thinking`, `confused`, `disappointed`, `tired`, `crying`)을 더한 총 26종
+- 실제 고양이 몸짓 기반 기존 상태 17종은 그대로 유지하고, 레퍼런스 기반 10종(`laughing`, `love`, `wink`, `proud`, `smug`, `thinking`, `confused`, `disappointed`, `tired`, `crying`)을 더한 총 27종
 - 공통 리깅 파트: `root`, `body`, `ear-left/right`, `tail`, `leg-left/right`, `hand-left/right`, `coat-pattern`, `face`, `eye-left/right`, `whiskers`, `mouth`, `emotion-accent`
 - 5초 호흡, 양쪽 눈이 둥근 상태에서만 나오는 자연스러운 곡선 눈꺼풀의 3–6초 보안 난수 기반 눈 깜빡임, 듣기 상태의 2–5초 랜덤 좌/우/양쪽 귀 움직임과 상태별 수염·꼬리 모션
-- 0.28초 hover-intent와 ease-in-out 진입/복귀를 적용한 머리 쓰다듬기 모션과 모바일 길게 누르기 메뉴 방지
-- 브라우저 마이크 시작/중지 토글과 실시간 입력 레벨 기반 양쪽 귀 쫑긋 반응(속귀 포함 단일 강체 이동)
+- 0.36초 hover-intent와 동일 얼굴 경로 보간을 적용한 머리 쓰다듬기 모션, 자연스러운 진입/복귀, 모바일 길게 누르기 메뉴 방지
+- 브라우저 마이크 시작/중지 토글과 음성 임계값 기반 1–3초 무작위 왼쪽·오른쪽·양쪽 귀 쫑긋 반응(속귀 포함 단일 강체 이동)
 - 12초 이상 입력이 없을 때 중복 없이 섞여 나오는 `air-punch`, `sleep`, `stretch`, `groom`, `yawn`, `knead`, `butterfly` 7종 행동
-- 몸체와 독립된 캔버스 좌표에서 떠오르는 하트·폭소 물방울, 느낌표, 물음표, 생각 구름, 반짝임, 실망선, 피곤선, `Zzz`, 분노 기호, 눈물 효과
+- 몸체와 독립된 캔버스 좌표에서 떠오르는 하트·폭소 물방울, 장난 별, 뿌듯 눈동자/다이아 반짝임, 느낌표, 물음표, 생각 구름, 실망선, 피곤선, `Zzz`, 분노 기호, 눈망울에 고이는 눈물 효과
 - 화면에서 즉시 재생·반복할 수 있는 7종 유휴 애니메이션 QA 버튼
 - 닫힌 W형 → 중간 → 혀가 보이는 열린 입의 3단계 `isSpeaking` 립싱크
 - `bodyRatio`(0.78–1.08)와 `speechLevel`(0–1) 실시간 조절

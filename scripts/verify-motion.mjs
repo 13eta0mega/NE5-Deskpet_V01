@@ -18,11 +18,17 @@ const extractQuotedList = (name) => {
 
 const emotions = extractQuotedList("EMOTIONS");
 const idleActions = extractQuotedList("IDLE_ACTIONS");
+const huntMouthValues = source.match(/const HUNT_MOUTH = lineShape\(([^)]+)\);/)?.[1]
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean) ?? [];
 
-check(emotions.length === 26, `expected 26 emotions, found ${emotions.length}`);
+check(emotions.length === 27, `expected 27 emotions, found ${emotions.length}`);
 check(new Set(emotions).size === emotions.length, "emotion names must be unique");
+check(emotions.includes("smug"), "smug emotion is missing");
 check(idleActions.length === 7, `expected 7 idle actions, found ${idleActions.length}`);
 check(new Set(idleActions).size === idleActions.length, "idle action names must be unique");
+check(huntMouthValues.length === 14, `hunting mouth must keep two cubic segments, found ${huntMouthValues.length} control values`);
 
 check(source.includes("BLINK_DELAY_RANGE_MS = [3000, 6000]"), "blink delay must be 3–6 seconds");
 check(source.includes("LISTENING_EAR_DELAY_RANGE_MS = [2000, 5000]"), "listening ear delay must be 2–5 seconds");
@@ -38,7 +44,7 @@ check(app.includes('searchParams.get("blink") === "1"'), "static blink capture r
 check(source.includes("C99.2 130.4 106.8 130.4 110 127.2"), "left closed eyelid curve is missing");
 check(source.includes("C133.2 130.4 140.8 130.4 144 127.2"), "right closed eyelid curve is missing");
 check(source.includes('data-testid="head-pet-hitbox"'), "head petting hitbox is missing");
-check(source.includes("PETTING_HOVER_DELAY_MS = 280"), "petting hover intent must slow accidental entry");
+check(source.includes("PETTING_HOVER_DELAY_MS = 360"), "petting hover intent must slow accidental entry");
 check(source.includes('data-petting-transition={pettingTransition'), "petting release must keep the gentle transition active");
 check(source.includes('onContextMenu={(event) => event.preventDefault()}'), "mobile context-menu suppression is missing");
 check(source.includes('onDragStart={(event) => event.preventDefault()}'), "native image drag suppression is missing");
@@ -54,15 +60,24 @@ check(source.includes('className="ear-shell ear-shell-left"'), "left ear needs a
 check(source.includes('className="ear-inner-fill ear-inner-left"'), "ear inner color needs a named fill that reaches the head seam");
 check(!source.includes('className="ear-inner ear-inner-left"'), "inner ears must not own a transform separate from the shell");
 check(source.includes('data-microphone-active={microphoneActive'), "microphone state must be observable on the SVG");
-check(source.includes('"--cat-mic-angle"'), "microphone level must drive ear motion variables");
+check(source.includes("MICROPHONE_EAR_SAMPLE_RANGE_MS = [1000, 3000]"), "microphone sampling must use random 1–3 second intervals");
+check(source.includes("MICROPHONE_TRIGGER_THRESHOLD = .18"), "microphone ear twitch needs a voice threshold");
+check(source.includes("microphoneLevelRef.current >= MICROPHONE_TRIGGER_THRESHOLD"), "microphone sampling must gate ear twitches by voice level");
+check(source.includes('data-microphone-threshold={MICROPHONE_TRIGGER_THRESHOLD'), "microphone threshold must be observable on the SVG");
 check(source.includes('data-heart-kind="chubby"'), "emotion hearts need the rounded cute-heart artwork");
+check(source.includes('className="face-detail face-detail-proud"'), "proud star-eye highlights are missing");
+check(source.includes('className="effect effect-playful-star"'), "playful reference star is missing");
+check(source.includes('className="foreground-paw foreground-paw-groom"'), "groom needs a foreground paw layer");
+check(!source.includes("clipPath={usesOmegaMask"), "mouth opening must not keep the transition-time clipping mask");
 
 check(!css.includes("cat-listen-left"), "fixed left-ear listening loop must be removed");
 check(!css.includes("cat-listen-right"), "fixed right-ear listening loop must be removed");
 check(!css.includes("cat-ear-inner-listen"), "fixed inner-ear listening loop must be removed");
 check(!css.includes(".ear-inner {"), "inner ear must inherit the outer ear transform as one rigid group");
-check(css.includes('[data-microphone-active="true"] .rig-ear-left'), "live microphone left-ear response is missing");
-check(css.includes('[data-microphone-active="true"] .rig-ear-right'), "live microphone right-ear response is missing");
+check(!css.includes('[data-microphone-active="true"] .rig-ear-left'), "microphone input must not continuously deform the left ear");
+check(!css.includes('[data-microphone-active="true"] .rig-ear-right'), "microphone input must not continuously deform the right ear");
+check(css.includes('[data-ear-twitch="left"] .rig-ear-left'), "left microphone/passive ear twitch routing is missing");
+check(css.includes('[data-ear-twitch="right"] .rig-ear-right'), "right microphone/passive ear twitch routing is missing");
 check(!css.includes("scaleY(.08)"), "blink must not collapse eyes into dot-like slivers");
 check(css.includes('[data-blinking="true"] .blink-eyelids { opacity: 1; }'), "curved eyelids must appear during a blink");
 check(css.includes("-webkit-touch-callout: none"), "mobile touch callout must be disabled");
@@ -86,7 +101,9 @@ for (const action of idleActions) {
 check(app.includes("04 · IDLE ACTIONS"), "idle-action preview controls are missing");
 check(app.includes("navigator.mediaDevices?.getUserMedia"), "microphone capture must use the browser media API");
 check(app.includes("마이크 입력 시작"), "microphone start/stop control is missing");
+check(app.includes('searchParams.get("mic") === "1"'), "microphone QA capture route is missing");
 check(workflow.includes("feat/natural-petting-listening-mic-20260901"), "Pages workflow must deploy the microphone QA branch");
+check(workflow.includes("feat/emotion-idle-motion-polish-20260902"), "Pages workflow must deploy the current emotion polish branch");
 check(!app.includes("둥근 몸 하나. 스물여섯 가지 신호."), "obsolete lower marketing section must be removed");
 check(workflow.includes("feat/svg-motion-guide-implementation-20260901"), "Pages workflow must deploy the current QA branch");
 check(workflow.includes("github-pages-motion-qa"), "Pages feature branch must target the allowed motion QA environment");

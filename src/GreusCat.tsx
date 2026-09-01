@@ -31,6 +31,7 @@ export const EMOTIONS = [
   "love",
   "wink",
   "proud",
+  "smug",
   "thinking",
   "confused",
   "disappointed",
@@ -57,21 +58,23 @@ export type GreusCatHandle = { transitionTo: (emotion: Emotion) => void };
 
 export const BLINK_DELAY_RANGE_MS = [3000, 6000] as const;
 export const LISTENING_EAR_DELAY_RANGE_MS = [2000, 5000] as const;
+export const MICROPHONE_EAR_SAMPLE_RANGE_MS = [1000, 3000] as const;
+export const MICROPHONE_TRIGGER_THRESHOLD = .18;
 export const BLINK_HOLD_MS = 230;
-export const PETTING_HOVER_DELAY_MS = 280;
+export const PETTING_HOVER_DELAY_MS = 360;
 
 const IDLE_EAR_DELAY_RANGE_MS = [9000, 18000] as const;
 const EAR_TWITCH_DURATION_MS = 780;
 const PETTING_RELEASE_MS = 720;
 const DEFAULT_IDLE_ACTION_DELAY_MS = 12000;
 const IDLE_ACTION_DURATION_MS: Record<(typeof IDLE_ACTIONS)[number], number> = {
-  "air-punch": 2800,
-  sleep: 9000,
-  stretch: 3300,
-  groom: 4400,
-  yawn: 3400,
-  knead: 4600,
-  butterfly: 5400,
+  "air-punch": 3800,
+  sleep: 10000,
+  stretch: 4600,
+  groom: 5600,
+  yawn: 4800,
+  knead: 5800,
+  butterfly: 6400,
 };
 
 const BLINKABLE_EMOTIONS = new Set<Emotion>([
@@ -165,7 +168,9 @@ const chevronLineShape = (cx: number, cy: number, direction: 1 | -1, scale = 1):
 ];
 const CAT_MOUTH = lineShape(111.5, 139, 114, 143.5, 117, 145, 120, 139, 123, 145, 126, 143.5, 128.5, 139);
 const FROWN_MOUTH = lineShape(113, 147, 115, 143, 117, 139, 120, 139, 123, 139, 125, 143, 127, 147);
-const HUNT_MOUTH = lineShape(115, 142, 117.5, 141, 122.5, 141, 125, 142);
+const CRYING_MOUTH = lineShape(112, 144, 114.5, 140, 117.5, 148, 120, 144, 122.5, 140, 125.5, 148, 128, 144);
+const SMUG_MOUTH = lineShape(112, 142, 115, 145, 119, 146, 122, 143, 124, 141, 126.5, 141, 128, 140);
+const HUNT_MOUTH = lineShape(115, 142, 117.5, 141, 118.5, 141, 120, 141, 121.5, 141, 122.5, 141, 125, 142);
 const MOUTH_LINE_HIDDEN = lineShape(120, 141, 120, 141, 120, 141, 120, 141, 120, 141, 120, 141, 120, 141);
 // Dormant brows fold into the black eye fill, so no opacity swap is needed.
 const BROW_HIDDEN_LEFT = lineShape(103, 127, 103, 127, 103, 127, 103, 127);
@@ -213,18 +218,27 @@ function facePoseFor(emotion: Emotion): FacePose {
   } else if (emotion === "wink") {
     rightEye = ellipseShape(137, 127, 0, 0);
     rightEyeLine = chevronLineShape(137, 127, -1, .76);
-  } else if (["sleepy", "proud", "relaxed"].includes(emotion)) {
+  } else if (["sleepy", "relaxed"].includes(emotion)) {
     leftEye = crescentShape(103, 124, 14, 4.2, 0);
     rightEye = crescentShape(137, 124, 14, 4.2, 0);
+  } else if (emotion === "proud") {
+    leftEye = ellipseShape(103, 126.5, 5.5, 6.1);
+    rightEye = ellipseShape(137, 126.5, 5.5, 6.1);
+  } else if (emotion === "smug") {
+    leftEye = crescentShape(103, 123.5, 15, 3.2, -.7);
+    rightEye = crescentShape(137, 124.2, 15, 3.2, .7);
   } else if (emotion === "hunting") {
     leftEye = ellipseShape(106, 127, 3.1, 5.15);
     rightEye = ellipseShape(140, 127, 3.1, 5.15);
   } else if (["tired", "annoyed"].includes(emotion)) {
     leftEye = crescentShape(103, 125, 14, 4.8, .5);
     rightEye = crescentShape(137, 125, 14, 4.8, -.5);
-  } else if (["sad", "disappointed", "crying"].includes(emotion)) {
+  } else if (["sad", "disappointed"].includes(emotion)) {
     leftEye = crescentShape(103, 124, 14, 7.5, 2.3);
     rightEye = crescentShape(137, 124, 14, 7.5, -2.3);
+  } else if (emotion === "crying") {
+    leftEye = ellipseShape(103, 128, 5.8, 6.5);
+    rightEye = ellipseShape(137, 128, 5.8, 6.5);
   }
 
   if (emotion === "angry") {
@@ -233,9 +247,9 @@ function facePoseFor(emotion: Emotion): FacePose {
     leftBrow = lineShape(94, 122, 98, 123, 103, 126, 107, 127);
     rightBrow = lineShape(133, 127, 137, 126, 142, 123, 146, 122);
     mouthLine = FROWN_MOUTH;
-  } else if (["scared", "crying"].includes(emotion)) {
-    leftBrow = lineShape(96, 123, 100, 124, 105, 121, 109, 118);
-    rightBrow = lineShape(131, 118, 135, 121, 140, 124, 144, 123);
+  } else if (["sad", "scared", "crying"].includes(emotion)) {
+    leftBrow = lineShape(96, 121, 100, 120, 105, 117, 109, 115.5);
+    rightBrow = lineShape(131, 115.5, 135, 117, 140, 120, 144, 121);
   } else if (["confused", "anxious"].includes(emotion)) {
     leftBrow = lineShape(96, 122, 100, 121, 103, 120, 106, 119);
     rightBrow = lineShape(134, 120, 138, 120, 141, 122, 144, 123);
@@ -263,14 +277,57 @@ function facePoseFor(emotion: Emotion): FacePose {
     mouthOuter = ellipseShape(120, 145, 8, 3.5);
     mouthInner = ellipseShape(120, 146, 4.5, 1.8);
   } else if (emotion === "crying") {
+    mouthLine = CRYING_MOUTH;
+  } else if (emotion === "sad") {
     mouthLine = MOUTH_LINE_HIDDEN;
-    mouthOuter = ellipseShape(120, 145.5, 5.5, 3.5);
-    mouthInner = ellipseShape(120, 146.4, 3.3, 1.8);
-  } else if (["sad", "confused", "disappointed", "angry", "anxious", "annoyed", "thinking"].includes(emotion)) {
+    mouthOuter = ellipseShape(120, 145, 4.2, 2.8);
+    mouthInner = ellipseShape(120, 145.7, 2.4, 1.2);
+  } else if (emotion === "smug") {
+    mouthLine = SMUG_MOUTH;
+  } else if (["confused", "disappointed", "angry", "anxious", "annoyed", "thinking"].includes(emotion)) {
     mouthLine = FROWN_MOUTH;
   }
 
   return { leftEye, rightEye, leftEyeLine, rightEyeLine, leftBrow, rightBrow, mouthLine, mouthOuter, mouthInner };
+}
+
+function stagedFacePose(
+  emotion: Emotion,
+  activeIdleAction: IdleAction,
+  petting: boolean,
+  isSpeaking: boolean,
+): FacePose {
+  let pose = facePoseFor(emotion);
+
+  if (petting || activeIdleAction === "stretch" || activeIdleAction === "groom") {
+    pose = facePoseFor("affectionate");
+  } else if (activeIdleAction === "sleep") {
+    pose = {
+      ...facePoseFor("relaxed"),
+      mouthLine: MOUTH_LINE_HIDDEN,
+      mouthOuter: ellipseShape(120, 144, 3.7, 4.8),
+      mouthInner: ellipseShape(120, 146, 1.9, 2.4),
+    };
+  } else if (activeIdleAction === "yawn") {
+    pose = {
+      ...facePoseFor("relaxed"),
+      mouthLine: MOUTH_LINE_HIDDEN,
+      mouthOuter: ellipseShape(120, 145, 7.2, 8.5),
+      mouthInner: ellipseShape(120, 149, 4.3, 2.7),
+    };
+  }
+
+  if (isSpeaking && activeIdleAction !== "yawn") {
+    const speakingFace = facePoseFor("happy");
+    pose = {
+      ...pose,
+      mouthLine: speakingFace.mouthLine,
+      mouthOuter: speakingFace.mouthOuter,
+      mouthInner: speakingFace.mouthInner,
+    };
+  }
+
+  return pose;
 }
 
 type CatPalette = {
@@ -353,7 +410,7 @@ type EyeFamily = "round" | "line" | "heart" | "crescent" | "focused";
 function eyeFamily(emotion: Emotion): EyeFamily {
   if (emotion === "love") return "heart";
   if (["playful", "excited", "laughing", "wink"].includes(emotion)) return "line";
-  if (["sleepy", "proud", "relaxed", "affectionate", "tired", "annoyed", "sad", "disappointed", "crying"].includes(emotion)) return "crescent";
+  if (["sleepy", "relaxed", "affectionate", "tired", "annoyed", "sad", "disappointed", "smug"].includes(emotion)) return "crescent";
   if (emotion === "hunting") return "focused";
   return "round";
 }
@@ -417,7 +474,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       className = "",
       label,
       easing = "ease-in-out",
-      durationMs = 620,
+      durationMs = 780,
       idleAnchor = "bottom-center",
       idleAction,
       enableIdleActions = true,
@@ -447,6 +504,9 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const bridgeReleaseTimer = useRef(0);
     const pettingIntentTimer = useRef(0);
     const pettingReleaseTimer = useRef(0);
+    const microphoneEarTimer = useRef(0);
+    const microphoneEarResetTimer = useRef(0);
+    const microphoneLevelRef = useRef(microphoneLevel);
     const autoIdleActionRef = useRef<IdleAction>("none");
     const idleActionBagRef = useRef<(typeof IDLE_ACTIONS)[number][]>([]);
     const initialFace = useRef(facePoseFor(emotion));
@@ -468,7 +528,6 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const mouthInnerPathRef = useRef<SVGPathElement>(null);
     const instanceId = useId().replace(/:/g, "");
     const clipId = `cat-body-${instanceId}`;
-    const mouthClipId = `cat-mouth-clip-${instanceId}`;
     const baseGradientId = `cat-base-gradient-${instanceId}`;
     const handGradientId = `cat-hand-gradient-${instanceId}`;
     const shadeGradientId = `cat-shade-gradient-${instanceId}`;
@@ -480,7 +539,6 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const activeIdleAction = idleAction ?? autoIdleAction;
     const canBlink = BLINKABLE_EMOTIONS.has(visualEmotion) && activeIdleAction === "none" && !petting;
     const renderedBlink = canBlink && (forceBlink ?? blinking);
-    const usesOmegaMask = isSpeaking || ["happy", "playful", "excited", "love", "laughing"].includes(visualEmotion);
     const handFill = coat === "calico" ? "var(--cat-hand)" : `url(#${handGradientId})`;
 
     const setAutomaticIdleAction = (next: IdleAction) => {
@@ -527,6 +585,8 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       window.clearTimeout(bridgeReleaseTimer.current);
       window.clearTimeout(pettingIntentTimer.current);
       window.clearTimeout(pettingReleaseTimer.current);
+      window.clearTimeout(microphoneEarTimer.current);
+      window.clearTimeout(microphoneEarResetTimer.current);
     }, []);
 
     useEffect(() => {
@@ -578,16 +638,10 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     }, [visualEmotion]);
 
     useEffect(() => {
-      const emotionFace = facePoseFor(visualEmotion);
-      const speakingFace = facePoseFor("happy");
-      const target: FacePose = isSpeaking ? {
-        ...emotionFace,
-        mouthLine: speakingFace.mouthLine,
-        mouthOuter: speakingFace.mouthOuter,
-        mouthInner: speakingFace.mouthInner,
-      } : emotionFace;
+      const target = stagedFacePose(visualEmotion, activeIdleAction, petting, isSpeaking);
       const start = liveFace.current;
       const startedAt = performance.now();
+      const faceDuration = pettingTransition ? Math.max(durationMs, 820) : durationMs;
       window.cancelAnimationFrame(faceFrame.current);
 
       const applyFace = (pose: FacePose) => {
@@ -602,14 +656,14 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         mouthInnerPathRef.current?.setAttribute("d", cubicPath(pose.mouthInner));
       };
 
-      if (durationMs <= 0 || prefersReducedMotion()) {
+      if (faceDuration <= 0 || prefersReducedMotion()) {
         liveFace.current = target;
         applyFace(target);
         return;
       }
 
       const animateFace = (now: number) => {
-        const progress = Math.min(1, (now - startedAt) / durationMs);
+        const progress = Math.min(1, (now - startedAt) / faceDuration);
         const eased = Math.max(0, Math.min(1, cubicBezierEase(EASING_BEZIER[easing], progress)));
         const next: FacePose = {
           leftEye: mixShape(start.leftEye, target.leftEye, eased),
@@ -629,7 +683,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
 
       faceFrame.current = window.requestAnimationFrame(animateFace);
       return () => window.cancelAnimationFrame(faceFrame.current);
-    }, [visualEmotion, durationMs, easing, isSpeaking]);
+    }, [visualEmotion, activeIdleAction, petting, pettingTransition, durationMs, easing, isSpeaking]);
 
     useEffect(() => {
       if (
@@ -734,6 +788,53 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     }, [visualEmotion, activeIdleAction, petting, microphoneActive]);
 
     useEffect(() => {
+      microphoneLevelRef.current = micLevel;
+    }, [micLevel]);
+
+    useEffect(() => {
+      window.clearTimeout(microphoneEarTimer.current);
+      window.clearTimeout(microphoneEarResetTimer.current);
+
+      if (
+        !microphoneActive
+        || visualEmotion !== "listening"
+        || activeIdleAction !== "none"
+        || petting
+        || prefersReducedMotion()
+      ) {
+        setNextEarDelayMs(0);
+        if (microphoneActive) setEarTwitch("none");
+        return;
+      }
+
+      let disposed = false;
+      const scheduleSample = () => {
+        const delay = randomBetween(MICROPHONE_EAR_SAMPLE_RANGE_MS);
+        setNextEarDelayMs(Math.round(delay));
+        microphoneEarTimer.current = window.setTimeout(() => {
+          if (disposed) return;
+          if (microphoneLevelRef.current >= MICROPHONE_TRIGGER_THRESHOLD) {
+            const options = ["left", "right", "both"] as const;
+            setEarTwitch(options[Math.floor(randomUnit() * options.length)]);
+            window.clearTimeout(microphoneEarResetTimer.current);
+            microphoneEarResetTimer.current = window.setTimeout(
+              () => setEarTwitch("none"),
+              EAR_TWITCH_DURATION_MS,
+            );
+          }
+          scheduleSample();
+        }, delay);
+      };
+
+      scheduleSample();
+      return () => {
+        disposed = true;
+        window.clearTimeout(microphoneEarTimer.current);
+        window.clearTimeout(microphoneEarResetTimer.current);
+      };
+    }, [microphoneActive, visualEmotion, activeIdleAction, petting]);
+
+    useEffect(() => {
       const shouldRun = enableIdleActions
         && idleAction === undefined
         && visualEmotion === "idle"
@@ -836,10 +937,6 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       "--cat-mouth-open": .64 + level * .62,
       "--cat-mouth-mid-y": `${-16 + level * 10}px`,
       "--cat-mouth-open-y": `${-16 + level * 16}px`,
-      "--cat-mic-angle": `${1.5 + micLevel * 8.5}deg`,
-      "--cat-mic-lift": `${-.5 - micLevel * 3.5}px`,
-      "--cat-mic-scale-x": 1 - micLevel * .035,
-      "--cat-mic-scale-y": 1 + micLevel * .085,
       "--cat-base": palette.base,
       "--cat-shade": palette.shade,
       "--cat-soft": palette.soft,
@@ -878,16 +975,13 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         data-petting-transition={pettingTransition ? "true" : "false"}
         data-microphone-active={microphoneActive ? "true" : "false"}
         data-microphone-level={micLevel.toFixed(2)}
+        data-microphone-threshold={MICROPHONE_TRIGGER_THRESHOLD.toFixed(2)}
         data-idle-action={activeIdleAction}
         data-body-ratio={ratio.toFixed(2)}
         data-speech-level={level.toFixed(2)}
       >
         <defs>
           <clipPath id={clipId}><path d={BODY} /></clipPath>
-                  <clipPath id={mouthClipId}>
-                    {/* Keep the opening inside the ω silhouette; the lip stroke is rendered on top. */}
-                    <path d="M109 139.35 L111.5 139.35 C114 140.7 117 141.15 120 139.35 C123 141.15 126 140.7 128.5 139.35 L131 139.35 L131 160 L109 160 Z" />
-                  </clipPath>
           <linearGradient id={baseGradientId} x1="120" y1="46" x2="120" y2="211" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="var(--cat-base)" />
             <stop offset=".58" stopColor="var(--cat-base)" />
@@ -1063,13 +1157,22 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
                   </g>
                   <path ref={leftBrowPathRef} className="morph-brow morph-brow-left" d={browPath(initialFace.current.leftBrow)} fill="none" stroke="var(--cat-face)" strokeWidth="2.8" strokeLinecap="round" />
                   <path ref={rightBrowPathRef} className="morph-brow morph-brow-right" d={browPath(initialFace.current.rightBrow)} fill="none" stroke="var(--cat-face)" strokeWidth="2.8" strokeLinecap="round" />
-                  <g className="morph-mouth-clip" clipPath={usesOmegaMask ? `url(#${mouthClipId})` : undefined}>
+                  <g className="morph-mouth-clip">
                     <g className="morph-mouth-opening">
                       <path ref={mouthOuterPathRef} className="morph-mouth-outer" d={cubicPath(initialFace.current.mouthOuter)} fill="var(--cat-face)" />
                       <path ref={mouthInnerPathRef} className="morph-mouth-inner" d={cubicPath(initialFace.current.mouthInner)} fill="var(--cat-ear)" />
                     </g>
                   </g>
                   <path ref={mouthLinePathRef} className="morph-mouth-line" d={openPath(initialFace.current.mouthLine)} fill="none" stroke="var(--cat-face)" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                </g>
+
+                <g className="face-detail face-detail-proud" fill="#fff" pointerEvents="none">
+                  <path d="M103 121.2 C103.5 123.9 104.7 125.1 107.4 125.6 C104.7 126.1 103.5 127.3 103 130 C102.5 127.3 101.3 126.1 98.6 125.6 C101.3 125.1 102.5 123.9 103 121.2 Z" />
+                  <path d="M137 121.2 C137.5 123.9 138.7 125.1 141.4 125.6 C138.7 126.1 137.5 127.3 137 130 C136.5 127.3 135.3 126.1 132.6 125.6 C135.3 125.1 136.5 123.9 137 121.2 Z" />
+                </g>
+                <g className="face-detail face-detail-crying" fill="#fff" pointerEvents="none">
+                  <circle cx="101" cy="125.5" r="2.2" /><circle cx="105.7" cy="130.3" r="1" />
+                  <circle cx="135" cy="125.5" r="2.2" /><circle cx="139.7" cy="130.3" r="1" />
                 </g>
 
                 <g className="interaction-face interaction-face-petting" fill="none" stroke="var(--cat-face)" strokeLinecap="round" strokeLinejoin="round">
@@ -1091,7 +1194,11 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
 
               <g id="rig-effects" data-rig-part="effects" className="rig-part rig-effects">
                 <g className="effect effect-excited" fill="#ffad00"><path d="M179 56 L184 38 L190 41 L184 59 Z M189 62 L202 48 L207 53 L192 66 Z M192 70 L209 68 L209 75 L192 75 Z" /></g>
-                <g className="effect effect-proud" fill="none" stroke="#ffac00" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M189 58 C191 69 195 74 206 77 C195 80 191 85 189 96 C187 85 183 80 172 77 C183 74 187 69 189 58 Z" /></g>
+                <g className="effect effect-playful-star" fill="#ffb30f"><path d="M181 45 L184.2 53.2 L193 53.5 L186.1 58.9 L188.5 67.5 L181 62.6 L173.5 67.5 L175.9 58.9 L169 53.5 L177.8 53.2 Z" /></g>
+                <g className="effect effect-proud" fill="#ffb30f">
+                  <path d="M194 39 C195.4 47 198.8 50.6 206.7 52 C198.8 53.4 195.4 57 194 65 C192.6 57 189.2 53.4 181.3 52 C189.2 50.6 192.6 47 194 39 Z" />
+                  <path d="M207 69 C207.8 73.5 209.7 75.4 214.2 76.2 C209.7 77 207.8 78.9 207 83.4 C206.2 78.9 204.3 77 199.8 76.2 C204.3 75.4 206.2 73.5 207 69 Z" />
+                </g>
                 <g className="effect effect-proud-hands"><circle cx="87" cy="159" r="12.5" fill={handFill} /><circle cx="153" cy="159" r="12.5" fill={handFill} /></g>
                 <g className="effect effect-thinking" fill="#fff" stroke="#8290aa" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M177 78 C173 73 176 67 181 66 C183 59 191 57 196 61 C202 59 207 63 207 69 C213 72 211 80 205 82 C202 88 194 89 190 85 C184 89 177 85 177 78 Z" /><circle cx="171" cy="96" r="3.5" /><circle cx="162" cy="106" r="2.1" /></g>
                 <g className="effect effect-thinking-hand"><circle cx="137" cy="158" r="11.5" fill={handFill} /></g>
@@ -1106,23 +1213,28 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
                   <path d="M188 68 L188 63 Q188 59 184 59 L180 59" />
                   <path d="M195 68 L195 63 Q195 59 199 59 L203 59" />
                 </g>
-                <g className="effect effect-sad-tear" fill="none" stroke="#2f94df" strokeLinecap="round"><path className="sad-tear-well" d="M104 123 Q108 126 112 123" strokeWidth="1.8" /><path className="sad-tear-drop" d="M108 125 C105.5 129 106 132 108 133 C110 132 110.5 129 108 125 Z" fill="#64c3ff" strokeWidth=".8" /></g>
+                <g className="effect effect-sad-tear" fill="#73c8ff" stroke="#2f94df" strokeLinecap="round">
+                  <path className="sad-tear-well" d="M105 119 C107 121.3 109.4 121.4 111.5 119.2 C111 123.2 106.2 123.3 105 119 Z" strokeWidth=".8" />
+                </g>
                 <g className="effect effect-scared-tremble" fill="none" stroke="#438fd2" strokeWidth="2" strokeLinecap="round">
                   <path className="tremble tremble-left-top" d="M54 91 Q48 95 51 101 Q45 105 49 111" />
                   <path className="tremble tremble-left-bottom" d="M47 139 Q41 144 45 150 Q40 155 44 162" />
                   <path className="tremble tremble-right-top" d="M186 86 Q192 91 189 97 Q195 102 191 108" />
                   <path className="tremble tremble-right-bottom" d="M193 133 Q199 139 195 145 Q201 151 197 158" />
                 </g>
-                <g className="effect effect-crying" fill="#70c7ff" stroke="#2f94df" strokeWidth=".8">
-                  <path className="cry-tear cry-tear-left" d="M109 132 C106.6 135.8 107 140.2 109 141.3 C111 140.2 111.4 135.8 109 132 Z" />
-                  <path className="cry-tear cry-tear-right" d="M131 132 C128.6 135.8 129 140.2 131 141.3 C133 140.2 133.4 135.8 131 132 Z" />
+                <g className="effect effect-crying" fill="#73c8ff" stroke="#2f94df" strokeWidth=".8">
+                  <path className="cry-tear cry-tear-left" d="M97 116 C100 119.8 106.2 120.1 109 116.3 C109.8 121.7 107.2 126 103 126 C98.8 126 96.2 121.7 97 116 Z" />
+                  <path className="cry-tear cry-tear-right" d="M131 116.3 C133.8 120.1 140 119.8 143 116 C143.8 121.7 141.2 126 137 126 C132.8 126 130.2 121.7 131 116.3 Z" />
                 </g>
                 <g className="effect idle-effect idle-effect-punch" fill="#ffc83d">
                   <path className="punch-impact punch-impact-left" d="M45 119 L50 127 L60 124 L55 133 L62 141 L51 138 L46 147 L43 137 L33 138 L40 130 L34 122 Z" />
                   <path className="punch-impact punch-impact-right" d="M195 119 L190 127 L180 124 L185 133 L178 141 L189 138 L194 147 L197 137 L207 138 L200 130 L206 122 Z" />
                 </g>
-                <g className="effect idle-effect idle-effect-stretch" fill="none" stroke="#ffb94d" strokeWidth="2.2" strokeLinecap="round">
-                  <path d="M50 177 L40 184 M55 183 L48 193 M190 177 L200 184 M185 183 L192 193" />
+                <g className="effect idle-effect idle-effect-stretch" fill="none" stroke="#dfffe9" strokeWidth="2.4" strokeLinecap="round">
+                  <path className="stretch-swoosh stretch-swoosh-left" d="M49 178 C39 179 35 185 40 190 C43 193 48 191 46 187" />
+                  <path className="stretch-swoosh stretch-swoosh-right" d="M191 178 C201 179 205 185 200 190 C197 193 192 191 194 187" />
+                  <circle cx="34" cy="180" r="2.2" fill="#dfffe9" stroke="none" />
+                  <circle cx="206" cy="180" r="2.2" fill="#dfffe9" stroke="none" />
                 </g>
                 <g className="effect idle-effect idle-effect-groom" fill="#7fd5ff">
                   <path d="M75 112 C70 118 71 123 75 124 C79 122 79 117 75 112 Z" />
@@ -1131,11 +1243,13 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
                 <g className="effect idle-effect idle-effect-yawn" fill="#d8edff" stroke="#8db9da" strokeWidth="1.5">
                   <path d="M165 130 C169 125 176 127 176 132 C182 131 186 135 184 140 C181 144 174 144 171 141 C166 143 161 139 163 135 C159 133 161 130 165 130 Z" />
                 </g>
-                <g className="effect idle-effect idle-effect-butterfly" stroke="#40364f" strokeWidth="1.2" strokeLinejoin="round">
-                  <path className="butterfly-wing butterfly-wing-left" d="M181 98 C169 91 169 105 180 108 C175 118 187 117 188 107 Z" fill="#ff75a7" />
-                  <path className="butterfly-wing butterfly-wing-right" d="M189 99 C200 91 202 104 190 108 C197 116 185 118 183 107 Z" fill="#8cdcff" />
-                  <path d="M184 98 Q187 104 185 112" fill="none" strokeLinecap="round" />
+                <g className="effect idle-effect idle-effect-butterfly" stroke="#17181b" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+                  <path className="butterfly-wing butterfly-wing-left" d="M184.5 102 C178 92 168.5 94 170.5 101.5 C172 107 177.7 109 184.5 106.5 C178.8 111 179.2 118 184 116 C188 114 188.1 108.5 185.8 105.4 Z" fill="#fff" />
+                  <path className="butterfly-wing butterfly-wing-right" d="M185.5 102 C192 92 201.5 94 199.5 101.5 C198 107 192.3 109 185.5 106.5 C191.2 111 190.8 118 186 116 C182 114 181.9 108.5 184.2 105.4 Z" fill="#fff" />
+                  <path d="M185 101 C183.5 105 183.8 110 185 114 C186.2 110 186.5 105 185 101 Z" fill="#17181b" />
+                  <path d="M184.5 101 Q180.5 96.5 178 98 M185.5 101 Q189.5 96.5 192 98" fill="none" />
                 </g>
+                <g className="foreground-paw foreground-paw-groom"><circle cx="56" cy="143" r="12.5" fill={handFill} /></g>
               </g>
 
             </g>
