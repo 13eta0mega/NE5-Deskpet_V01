@@ -66,12 +66,7 @@
   transform-origin: 156px 98px;
 }
 .greus-cat .ear-shell { vector-effect: non-scaling-stroke; }
-.greus-cat .ear-inner {
-  transform-box: view-box;
-  transition: transform var(--cat-duration) var(--cat-ease);
-}
-.greus-cat .ear-inner-left { transform-origin: 88px 84px; }
-.greus-cat .ear-inner-right { transform-origin: 152px 84px; }
+.greus-cat .ear-inner-fill { pointer-events: none; }
 .greus-cat .rig-leg-left { transform-origin: 96px 198px; }
 .greus-cat .rig-leg-right { transform-origin: 144px 198px; }
 .greus-cat .rig-hand-left { transform-origin: 67px 143px; }
@@ -508,12 +503,19 @@
   animation: cat-laugh-mouth-lip .76s ease-in-out infinite;
 }
 
-.greus-cat:is([data-emotion="alert"], [data-emotion="startled"], [data-emotion="excited"], [data-emotion="proud"]) .ear-inner {
-  transform: scaleY(1.08);
+.greus-cat[data-microphone-active="true"] .rig-ear {
+  transition: transform 90ms cubic-bezier(.2,.72,.22,1);
 }
-.greus-cat[data-ear-twitch="left"] .ear-inner-left,
-.greus-cat[data-ear-twitch="right"] .ear-inner-right,
-.greus-cat[data-ear-twitch="both"] .ear-inner { transform: scaleY(1.13); }
+.greus-cat[data-microphone-active="true"] .rig-ear-left {
+  transform: rotate(calc(var(--cat-ear-rest-angle) - var(--cat-mic-angle)))
+    translateY(var(--cat-mic-lift))
+    scale(var(--cat-mic-scale-x), var(--cat-mic-scale-y));
+}
+.greus-cat[data-microphone-active="true"] .rig-ear-right {
+  transform: rotate(calc(var(--cat-ear-rest-angle) + var(--cat-mic-angle)))
+    translateY(var(--cat-mic-lift))
+    scale(var(--cat-mic-scale-x), var(--cat-mic-scale-y));
+}
 
 .greus-cat[data-emotion="love"] .effect-love .heart {
   --heart-drift-x: -6px;
@@ -582,6 +584,10 @@
   transform-origin: 120px 132px;
   transition: opacity 140ms ease, transform 220ms var(--cat-ease);
 }
+.greus-cat[data-petting-transition="true"] :is(.morph-face, .interaction-face, .rig-ear, .rig-hand) {
+  transition-duration: 520ms, 720ms;
+  transition-timing-function: cubic-bezier(.45,0,.2,1);
+}
 .greus-cat .idle-effect { pointer-events: none; }
 
 .greus-cat:is(
@@ -594,11 +600,10 @@
 .greus-cat[data-idle-action="sleep"] .interaction-face-sleep,
 .greus-cat[data-idle-action="yawn"] .interaction-face-yawn { opacity: 1; }
 
-.greus-cat[data-petting="true"] :is(.morph-eye, .morph-eye-line, .morph-brow) { opacity: 0; }
-.greus-cat[data-petting="true"] .blink-eyelids { opacity: 1; }
-.greus-cat[data-petting="true"] .blink-eyelid { transform: translateY(0) scaleX(.9); }
+.greus-cat[data-petting="true"] .morph-face { opacity: 0; transform: scale(.96); }
+.greus-cat[data-petting="true"] .interaction-face-petting { opacity: 1; transform: translateY(1px) scale(1); }
 
-.greus-cat[data-petting="true"] .rig-body-pose { animation: cat-pet-nuzzle 1.8s ease-in-out infinite; }
+.greus-cat[data-petting="true"] .rig-body-pose { animation: cat-pet-nuzzle 2.8s cubic-bezier(.45,0,.2,1) infinite; }
 .greus-cat[data-petting="true"] .rig-ear-left { animation: none; transform: rotate(10deg) translateY(2px); }
 .greus-cat[data-petting="true"] .rig-ear-right { animation: none; transform: rotate(-10deg) translateY(2px); }
 .greus-cat[data-petting="true"] .rig-hand-left { transform: translate(10px, 4px); }

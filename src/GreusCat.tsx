@@ -58,9 +58,11 @@ export type GreusCatHandle = { transitionTo: (emotion: Emotion) => void };
 export const BLINK_DELAY_RANGE_MS = [3000, 6000] as const;
 export const LISTENING_EAR_DELAY_RANGE_MS = [2000, 5000] as const;
 export const BLINK_HOLD_MS = 230;
+export const PETTING_HOVER_DELAY_MS = 280;
 
 const IDLE_EAR_DELAY_RANGE_MS = [9000, 18000] as const;
 const EAR_TWITCH_DURATION_MS = 780;
+const PETTING_RELEASE_MS = 720;
 const DEFAULT_IDLE_ACTION_DELAY_MS = 12000;
 const IDLE_ACTION_DURATION_MS: Record<(typeof IDLE_ACTIONS)[number], number> = {
   "air-punch": 2800,
@@ -290,6 +292,8 @@ type GreusCatProps = {
   bodyRatio?: number;
   isSpeaking?: boolean;
   speechLevel?: number;
+  microphoneActive?: boolean;
+  microphoneLevel?: number;
   size?: number;
   className?: string;
   label?: string;
@@ -407,6 +411,8 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       bodyRatio = .86,
       isSpeaking = false,
       speechLevel = .72,
+      microphoneActive = false,
+      microphoneLevel = 0,
       size = 360,
       className = "",
       label,
@@ -428,6 +434,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const [tailSlap, setTailSlap] = useState(false);
     const [earTwitch, setEarTwitch] = useState<"none" | "left" | "right" | "both">("none");
     const [petting, setPetting] = useState(false);
+    const [pettingTransition, setPettingTransition] = useState(false);
     const [faceBridging, setFaceBridging] = useState(false);
     const [autoIdleAction, setAutoIdleAction] = useState<IdleAction>("none");
     const [nextBlinkDelayMs, setNextBlinkDelayMs] = useState(0);
@@ -438,6 +445,8 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const transitionToken = useRef(0);
     const transitionCompleteTimer = useRef(0);
     const bridgeReleaseTimer = useRef(0);
+    const pettingIntentTimer = useRef(0);
+    const pettingReleaseTimer = useRef(0);
     const autoIdleActionRef = useRef<IdleAction>("none");
     const idleActionBagRef = useRef<(typeof IDLE_ACTIONS)[number][]>([]);
     const initialFace = useRef(facePoseFor(emotion));
@@ -467,6 +476,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const palette = coat === "custom" ? customPalette(customColor) : CAT_PALETTES[coat];
     const ratio = Math.max(.78, Math.min(1.08, bodyRatio));
     const level = Math.max(0, Math.min(1, speechLevel));
+    const micLevel = Math.max(0, Math.min(1, microphoneLevel));
     const activeIdleAction = idleAction ?? autoIdleAction;
     const canBlink = BLINKABLE_EMOTIONS.has(visualEmotion) && activeIdleAction === "none" && !petting;
     const renderedBlink = canBlink && (forceBlink ?? blinking);
@@ -515,6 +525,8 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     useEffect(() => () => {
       window.clearTimeout(transitionCompleteTimer.current);
       window.clearTimeout(bridgeReleaseTimer.current);
+      window.clearTimeout(pettingIntentTimer.current);
+      window.clearTimeout(pettingReleaseTimer.current);
     }, []);
 
     useEffect(() => {
@@ -692,6 +704,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         !["idle", "listening"].includes(visualEmotion)
         || activeIdleAction !== "none"
         || petting
+        || microphoneActive
         || prefersReducedMotion()
       ) {
         setEarTwitch("none");
@@ -718,7 +731,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         window.clearTimeout(twitchTimer);
         window.clearTimeout(resetTimer);
       };
-    }, [visualEmotion, activeIdleAction, petting]);
+    }, [visualEmotion, activeIdleAction, petting, microphoneActive]);
 
     useEffect(() => {
       const shouldRun = enableIdleActions
@@ -785,12 +798,31 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [enableIdleActions, idleAction, visualEmotion, isSpeaking, petting, idleActionDelayMs]);
 
-    const beginPetting = () => {
+    const activatePetting = () => {
+      window.clearTimeout(pettingIntentTimer.current);
+      window.clearTimeout(pettingReleaseTimer.current);
       if (autoIdleActionRef.current !== "none") setAutomaticIdleAction("none");
+      setPettingTransition(true);
       setPetting(true);
     };
 
-    const endPetting = () => setPetting(false);
+    const beginPetting = (withHoverIntent = true) => {
+      window.clearTimeout(pettingReleaseTimer.current);
+      if (petting) return;
+      window.clearTimeout(pettingIntentTimer.current);
+      if (!withHoverIntent || prefersReducedMotion()) {
+        activatePetting();
+        return;
+      }
+      pettingIntentTimer.current = window.setTimeout(activatePetting, PETTING_HOVER_DELAY_MS);
+    };
+
+    const endPetting = () => {
+      window.clearTimeout(pettingIntentTimer.current);
+      setPetting(false);
+      window.clearTimeout(pettingReleaseTimer.current);
+      pettingReleaseTimer.current = window.setTimeout(() => setPettingTransition(false), PETTING_RELEASE_MS);
+    };
 
     const style = {
       "--cat-duration": `${durationMs}ms`,
@@ -804,6 +836,10 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       "--cat-mouth-open": .64 + level * .62,
       "--cat-mouth-mid-y": `${-16 + level * 10}px`,
       "--cat-mouth-open-y": `${-16 + level * 16}px`,
+      "--cat-mic-angle": `${1.5 + micLevel * 8.5}deg`,
+      "--cat-mic-lift": `${-.5 - micLevel * 3.5}px`,
+      "--cat-mic-scale-x": 1 - micLevel * .035,
+      "--cat-mic-scale-y": 1 + micLevel * .085,
       "--cat-base": palette.base,
       "--cat-shade": palette.shade,
       "--cat-soft": palette.soft,
@@ -839,6 +875,9 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         data-ear-twitch={earTwitch}
         data-next-ear-ms={nextEarDelayMs || undefined}
         data-petting={petting ? "true" : "false"}
+        data-petting-transition={pettingTransition ? "true" : "false"}
+        data-microphone-active={microphoneActive ? "true" : "false"}
+        data-microphone-level={micLevel.toFixed(2)}
         data-idle-action={activeIdleAction}
         data-body-ratio={ratio.toFixed(2)}
         data-speech-level={level.toFixed(2)}
@@ -886,11 +925,11 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
             <g id="rig-body-pose" data-rig-part="body-pose" className="rig-part rig-body-pose">
               <g id="rig-ear-left" data-rig-part="ear-left" className="rig-part rig-ear rig-ear-left">
                 <path className="ear-shell ear-shell-left" d="M64 104 C64 82 67 55 78 40 C82 34 88 36 93 43 L116 77 C98 72 80 84 64 104 Z" fill={`url(#${baseGradientId})`} />
-                <g className="ear-inner ear-inner-left"><path className="ear-inner-fill" d="M73 85 C74 69 79 53 85 45 C88 43 93 50 97 58 C101 66 103 75 104 83 C93 77 82 78 73 85 Z" fill="var(--cat-ear)" /></g>
+                <path className="ear-inner-fill ear-inner-left" d="M73 85 C74 69 79 53 85 45 C88 43 93 50 97 58 C101 66 103 75 104 83 C93 77 82 78 73 85 Z" fill="var(--cat-ear)" />
               </g>
               <g id="rig-ear-right" data-rig-part="ear-right" className="rig-part rig-ear rig-ear-right">
                 <path className="ear-shell ear-shell-right" d="M124 77 L147 43 C152 36 158 34 162 40 C173 55 176 82 176 104 C160 84 142 72 124 77 Z" fill={`url(#${baseGradientId})`} />
-                <g className="ear-inner ear-inner-right"><path className="ear-inner-fill" d="M136 83 C137 75 139 66 143 58 C147 50 152 43 155 45 C161 53 166 69 167 85 C158 78 147 77 136 83 Z" fill="var(--cat-ear)" /></g>
+                <path className="ear-inner-fill ear-inner-right" d="M136 83 C137 75 139 66 143 58 C147 50 152 43 155 45 C161 53 166 69 167 85 C158 78 147 77 136 83 Z" fill="var(--cat-ear)" />
               </g>
 
               <g id="rig-body" data-rig-part="body" className="rig-part rig-body">
@@ -1153,12 +1192,12 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
           ry="57"
           fill="transparent"
           pointerEvents="all"
-          onPointerEnter={beginPetting}
+          onPointerEnter={(event) => beginPetting(event.pointerType === "mouse")}
           onPointerLeave={endPetting}
           onPointerDown={(event) => {
             event.preventDefault();
             event.currentTarget.setPointerCapture?.(event.pointerId);
-            beginPetting();
+            beginPetting(false);
           }}
           onPointerUp={(event) => {
             event.currentTarget.releasePointerCapture?.(event.pointerId);

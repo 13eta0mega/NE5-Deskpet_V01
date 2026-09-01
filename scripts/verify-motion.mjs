@@ -38,6 +38,8 @@ check(app.includes('searchParams.get("blink") === "1"'), "static blink capture r
 check(source.includes("C99.2 130.4 106.8 130.4 110 127.2"), "left closed eyelid curve is missing");
 check(source.includes("C133.2 130.4 140.8 130.4 144 127.2"), "right closed eyelid curve is missing");
 check(source.includes('data-testid="head-pet-hitbox"'), "head petting hitbox is missing");
+check(source.includes("PETTING_HOVER_DELAY_MS = 280"), "petting hover intent must slow accidental entry");
+check(source.includes('data-petting-transition={pettingTransition'), "petting release must keep the gentle transition active");
 check(source.includes('onContextMenu={(event) => event.preventDefault()}'), "mobile context-menu suppression is missing");
 check(source.includes('onDragStart={(event) => event.preventDefault()}'), "native image drag suppression is missing");
 check(source.includes("event.currentTarget.setPointerCapture"), "touch petting must capture the active pointer");
@@ -49,12 +51,18 @@ check(source.includes("cubicBezierEase(EASING_BEZIER[easing]"), "face morph must
 check(source.includes("onEmotionChangeComplete"), "emotion transitions need a completion callback");
 check(source.includes('if (autoIdleActionRef.current === "none") scheduleAction'), "incidental activity must not cut off an active idle action");
 check(source.includes('className="ear-shell ear-shell-left"'), "left ear needs a deep shell overlap behind the head");
-check(source.includes('className="ear-inner-fill"'), "ear inner color needs a named fill that reaches the head seam");
+check(source.includes('className="ear-inner-fill ear-inner-left"'), "ear inner color needs a named fill that reaches the head seam");
+check(!source.includes('className="ear-inner ear-inner-left"'), "inner ears must not own a transform separate from the shell");
+check(source.includes('data-microphone-active={microphoneActive'), "microphone state must be observable on the SVG");
+check(source.includes('"--cat-mic-angle"'), "microphone level must drive ear motion variables");
 check(source.includes('data-heart-kind="chubby"'), "emotion hearts need the rounded cute-heart artwork");
 
 check(!css.includes("cat-listen-left"), "fixed left-ear listening loop must be removed");
 check(!css.includes("cat-listen-right"), "fixed right-ear listening loop must be removed");
 check(!css.includes("cat-ear-inner-listen"), "fixed inner-ear listening loop must be removed");
+check(!css.includes(".ear-inner {"), "inner ear must inherit the outer ear transform as one rigid group");
+check(css.includes('[data-microphone-active="true"] .rig-ear-left'), "live microphone left-ear response is missing");
+check(css.includes('[data-microphone-active="true"] .rig-ear-right'), "live microphone right-ear response is missing");
 check(!css.includes("scaleY(.08)"), "blink must not collapse eyes into dot-like slivers");
 check(css.includes('[data-blinking="true"] .blink-eyelids { opacity: 1; }'), "curved eyelids must appear during a blink");
 check(css.includes("-webkit-touch-callout: none"), "mobile touch callout must be disabled");
@@ -76,6 +84,9 @@ for (const action of idleActions) {
 }
 
 check(app.includes("04 · IDLE ACTIONS"), "idle-action preview controls are missing");
+check(app.includes("navigator.mediaDevices?.getUserMedia"), "microphone capture must use the browser media API");
+check(app.includes("마이크 입력 시작"), "microphone start/stop control is missing");
+check(workflow.includes("feat/natural-petting-listening-mic-20260901"), "Pages workflow must deploy the microphone QA branch");
 check(!app.includes("둥근 몸 하나. 스물여섯 가지 신호."), "obsolete lower marketing section must be removed");
 check(workflow.includes("feat/svg-motion-guide-implementation-20260901"), "Pages workflow must deploy the current QA branch");
 check(workflow.includes("github-pages-motion-qa"), "Pages feature branch must target the allowed motion QA environment");

@@ -20,7 +20,8 @@ GitHub Pages: https://13eta0mega.github.io/NE5-Deskpet_V01/
 - 실제 고양이 몸짓 기반 기존 상태 17종은 그대로 유지하고, 레퍼런스 기반 9종(`laughing`, `love`, `wink`, `proud`, `thinking`, `confused`, `disappointed`, `tired`, `crying`)을 더한 총 26종
 - 공통 리깅 파트: `root`, `body`, `ear-left/right`, `tail`, `leg-left/right`, `hand-left/right`, `coat-pattern`, `face`, `eye-left/right`, `whiskers`, `mouth`, `emotion-accent`
 - 5초 호흡, 양쪽 눈이 둥근 상태에서만 나오는 자연스러운 곡선 눈꺼풀의 3–6초 보안 난수 기반 눈 깜빡임, 듣기 상태의 2–5초 랜덤 좌/우/양쪽 귀 움직임과 상태별 수염·꼬리 모션
-- 얼굴 좌표를 바꾸지 않고 머리 포인터 호버/터치에 반응하는 쓰다듬기 모션과 모바일 길게 누르기 메뉴 방지
+- 0.28초 hover-intent와 ease-in-out 진입/복귀를 적용한 머리 쓰다듬기 모션과 모바일 길게 누르기 메뉴 방지
+- 브라우저 마이크 시작/중지 토글과 실시간 입력 레벨 기반 양쪽 귀 쫑긋 반응(속귀 포함 단일 강체 이동)
 - 12초 이상 입력이 없을 때 중복 없이 섞여 나오는 `air-punch`, `sleep`, `stretch`, `groom`, `yawn`, `knead`, `butterfly` 7종 행동
 - 몸체와 독립된 캔버스 좌표에서 떠오르는 하트·폭소 물방울, 느낌표, 물음표, 생각 구름, 반짝임, 실망선, 피곤선, `Zzz`, 분노 기호, 눈물 효과
 - 화면에서 즉시 재생·반복할 수 있는 7종 유휴 애니메이션 QA 버튼
@@ -52,6 +53,8 @@ import { GreusCat } from "./src/GreusCat";
   bodyRatio={0.86}
   isSpeaking={playing}
   speechLevel={0.72}
+  microphoneActive={isMicOn}
+  microphoneLevel={normalizedMicLevel}
   size={320}
 />;
 

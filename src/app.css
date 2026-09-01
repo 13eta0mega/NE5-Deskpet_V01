@@ -67,6 +67,17 @@ button { color: inherit; }
 .talk-button.active .voice-bars i:nth-child(2) { animation-delay: -.28s; }
 .talk-button.active .voice-bars i:nth-child(3) { animation-delay: -.12s; }
 .talk-button.active .voice-bars i:nth-child(4) { animation-delay: -.42s; }
+.microphone-button { width: 100%; display: flex; align-items: center; gap: 13px; margin-top: 10px; border: 1px solid #30333a; background: #16181c; padding: 12px 13px; text-align: left; cursor: pointer; transition: .25s ease; }
+.microphone-button:hover:not(:disabled), .microphone-button.active { border-color: #a8ff2f; background: #1b2117; }
+.microphone-button:disabled { cursor: wait; opacity: .72; }
+.microphone-button > span:last-child { display: flex; flex-direction: column; gap: 4px; }
+.microphone-button strong { color: #d8dade; font-size: 10px; letter-spacing: .04em; }
+.microphone-button small { color: #666970; font-size: 8px; }
+.microphone-icon { width: 31px; height: 26px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #30343a; color: #777b83; font-size: 7px; letter-spacing: .08em; }
+.microphone-button.active .microphone-icon { border-color: rgba(168,255,47,.55); color: #a8ff2f; box-shadow: inset 0 0 12px rgba(168,255,47,.08); }
+.microphone-meter { height: 4px; margin-top: 8px; overflow: hidden; background: #26292e; }
+.microphone-meter span { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #78cf2a, #a8ff2f, #ffe56f); transform-origin: left center; transition: transform 50ms linear; }
+.microphone-error { margin: 8px 0 0; color: #ff8f79; font-size: 9px; line-height: 1.45; }
 .control-note { margin: 10px 0 0; color: #676a70; font-size: 9px; line-height: 1.55; }
 .control-note code { color: #a8ff2f; }
 .idle-action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

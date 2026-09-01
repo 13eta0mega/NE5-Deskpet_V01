@@ -52,6 +52,14 @@ const coatLabel: Record<CoatPreset, { ko: string; en: string }> = {
 
 const backgrounds = ["#16181c", "#20242b", "#0d1117", "#fff6e9", "#e7f9ed", "#e8e3ff"];
 
+type MicrophoneSession = {
+  stream: MediaStream;
+  context: AudioContext;
+  source: MediaStreamAudioSourceNode;
+  analyser: AnalyserNode;
+  frameId: number;
+};
+
 const idleActionLabel: Record<(typeof IDLE_ACTIONS)[number], { ko: string; en: string }> = {
   "air-punch": { ko: "냥냥 펀치", en: "AIR PUNCH" },
   sleep: { ko: "잠자기", en: "SLEEP" },
@@ -125,12 +133,18 @@ export default function App() {
   const [bodyRatio, setBodyRatio] = useState(.86);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechLevel, setSpeechLevel] = useState(.72);
+  const [microphoneActive, setMicrophoneActive] = useState(false);
+  const [microphoneStarting, setMicrophoneStarting] = useState(false);
+  const [microphoneLevel, setMicrophoneLevel] = useState(0);
+  const [microphoneError, setMicrophoneError] = useState("");
   const [easing, setEasing] = useState<EasingPreset>("ease-in-out");
   const [durationMs, setDurationMs] = useState(620);
   const [idleAnchor, setIdleAnchor] = useState<IdleAnchor>("bottom-center");
   const [background, setBackground] = useState("#16181c");
   const [ambientAction, setAmbientAction] = useState<IdleAction>("none");
   const [idlePreview, setIdlePreview] = useState<IdleAction | "auto">("auto");
+  const microphoneSessionRef = useRef<MicrophoneSession | null>(null);
+  const microphoneReturnEmotionRef = useRef<Emotion>("idle");
 
   const pickEmotion = (next: Emotion) => {
     setIdlePreview("auto");
@@ -153,6 +167,97 @@ export default function App() {
     setCustomColor(color);
     setCoat("custom");
   };
+
+  const stopMicrophone = (restoreEmotion = true) => {
+    const session = microphoneSessionRef.current;
+    if (session) {
+      window.cancelAnimationFrame(session.frameId);
+      session.source.disconnect();
+      session.analyser.disconnect();
+      session.stream.getTracks().forEach((track) => track.stop());
+      void session.context.close();
+      microphoneSessionRef.current = null;
+    }
+    setMicrophoneActive(false);
+    setMicrophoneStarting(false);
+    setMicrophoneLevel(0);
+    if (restoreEmotion && emotion === "listening") pickEmotion(microphoneReturnEmotionRef.current);
+  };
+
+  const startMicrophone = async () => {
+    if (microphoneActive || microphoneStarting) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMicrophoneError("이 브라우저에서는 마이크 입력을 사용할 수 없습니다.");
+      return;
+    }
+
+    setMicrophoneStarting(true);
+    setMicrophoneError("");
+    let stream: MediaStream | null = null;
+    let context: AudioContext | null = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      });
+      context = new AudioContext();
+      if (context.state === "suspended") await context.resume();
+      const source = context.createMediaStreamSource(stream);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = .72;
+      source.connect(analyser);
+
+      const samples = new Float32Array(analyser.fftSize);
+      let smoothedLevel = 0;
+      let noiseFloor = .012;
+      let calibrationFrames = 0;
+      let lastPaint = 0;
+      const session: MicrophoneSession = { stream, context, source, analyser, frameId: 0 };
+
+      const readLevel = (now: number) => {
+        analyser.getFloatTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) energy += sample * sample;
+        const rms = Math.sqrt(energy / samples.length);
+        if (calibrationFrames < 30) {
+          noiseFloor = noiseFloor * .9 + rms * .1;
+          calibrationFrames += 1;
+        }
+        const normalized = Math.max(0, Math.min(1, (rms - noiseFloor - .004) / .11));
+        const response = normalized > smoothedLevel ? .46 : .14;
+        smoothedLevel += (normalized - smoothedLevel) * response;
+        if (now - lastPaint >= 50) {
+          setMicrophoneLevel(smoothedLevel);
+          lastPaint = now;
+        }
+        session.frameId = window.requestAnimationFrame(readLevel);
+      };
+
+      microphoneSessionRef.current = session;
+      microphoneReturnEmotionRef.current = emotion === "listening" ? "idle" : emotion;
+      setMicrophoneActive(true);
+      setMicrophoneStarting(false);
+      pickEmotion("listening");
+      session.frameId = window.requestAnimationFrame(readLevel);
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      if (context) void context.close();
+      const denied = error instanceof DOMException && error.name === "NotAllowedError";
+      setMicrophoneError(denied ? "마이크 권한이 필요합니다. 브라우저 권한을 허용해 주세요." : "마이크 입력을 시작하지 못했습니다.");
+      setMicrophoneStarting(false);
+    }
+  };
+
+  useEffect(() => () => {
+    const session = microphoneSessionRef.current;
+    if (!session) return;
+    window.cancelAnimationFrame(session.frameId);
+    session.source.disconnect();
+    session.analyser.disconnect();
+    session.stream.getTracks().forEach((track) => track.stop());
+    void session.context.close();
+  }, []);
 
   if (galleryMode) return <QaGallery mode={galleryMode} />;
 
@@ -202,7 +307,7 @@ export default function App() {
               <span className="online-dot" />
               LIVE PREVIEW
             </div>
-            <span>{coatLabel[coat].ko} / {isSpeaking ? "TALKING" : emotionLabel[emotion].en}</span>
+            <span>{coatLabel[coat].ko} / {microphoneActive ? `MIC ${Math.round(microphoneLevel * 100)}%` : isSpeaking ? "TALKING" : emotionLabel[emotion].en}</span>
           </div>
 
           <div className="stage" style={{ background }}>
@@ -215,6 +320,8 @@ export default function App() {
               emotion={emotion}
               isSpeaking={isSpeaking}
               speechLevel={speechLevel}
+              microphoneActive={microphoneActive}
+              microphoneLevel={microphoneLevel}
               size={430}
               easing={easing}
               durationMs={durationMs}
@@ -224,7 +331,7 @@ export default function App() {
             />
             <div className="stage-caption">
               <strong>{coatLabel[coat].en} CAT</strong>
-              <span>{(idlePreview === "auto" ? ambientAction : idlePreview) === "none" ? "breath · random blink · random ears" : idleActionLabel[(idlePreview === "auto" ? ambientAction : idlePreview) as (typeof IDLE_ACTIONS)[number]].en.toLowerCase()} · {isSpeaking ? "lip sync on" : "lip sync standby"}</span>
+              <span>{microphoneActive ? `microphone listening · ear response ${Math.round(microphoneLevel * 100)}%` : (idlePreview === "auto" ? ambientAction : idlePreview) === "none" ? "breath · random blink · random ears" : idleActionLabel[(idlePreview === "auto" ? ambientAction : idlePreview) as (typeof IDLE_ACTIONS)[number]].en.toLowerCase()} · {isSpeaking ? "lip sync on" : "lip sync standby"}</span>
             </div>
           </div>
 
@@ -242,7 +349,7 @@ export default function App() {
         <aside className="control-panel">
           <div className="panel-title">
             <span>CAT ANIMATOR</span>
-            <b>v3.4</b>
+            <b>v3.5</b>
           </div>
 
           <section>
@@ -268,7 +375,7 @@ export default function App() {
           </section>
 
           <section>
-            <p className="panel-kicker">02 · LIP SYNC</p>
+            <p className="panel-kicker">02 · VOICE &amp; MIC</p>
             <button className={`talk-button ${isSpeaking ? "active" : ""}`} onClick={() => setIsSpeaking((value) => !value)}>
               <span className="voice-bars"><i /><i /><i /><i /></span>
               <span><strong>{isSpeaking ? "STOP TALKING" : "START TALKING"}</strong><small>isSpeaking prop</small></span>
@@ -278,7 +385,24 @@ export default function App() {
               <output>{Math.round(speechLevel * 100)}%</output>
               <input type="range" min="0" max="1" step=".01" value={speechLevel} onInput={(event) => setSpeechLevel(Number(event.currentTarget.value))} />
             </label>
-            <p className="control-note">실제 음성 재생 상태를 <code>isSpeaking</code>에 연결하면 입 모션이 자동으로 반복됩니다.</p>
+            <button
+              className={`microphone-button ${microphoneActive ? "active" : ""}`}
+              type="button"
+              aria-pressed={microphoneActive}
+              disabled={microphoneStarting}
+              onClick={() => microphoneActive ? stopMicrophone() : void startMicrophone()}
+            >
+              <span className="microphone-icon" aria-hidden="true">MIC</span>
+              <span>
+                <strong>{microphoneStarting ? "권한 확인 중…" : microphoneActive ? "마이크 입력 중지" : "마이크 입력 시작"}</strong>
+                <small>{microphoneActive ? "소리에 맞춰 귀가 움직입니다" : "브라우저 마이크 권한 사용"}</small>
+              </span>
+            </button>
+            <div className="microphone-meter" aria-label={`마이크 입력 ${Math.round(microphoneLevel * 100)}%`}>
+              <span style={{ transform: `scaleX(${microphoneLevel})` }} />
+            </div>
+            {microphoneError && <p className="microphone-error" role="alert">{microphoneError}</p>}
+            <p className="control-note">립싱크는 <code>isSpeaking</code>에 연결하고, 마이크 버튼은 실제 주변 소리의 크기에 맞춰 양쪽 귀를 함께 쫑긋이게 합니다.</p>
           </section>
 
           <section>
@@ -305,7 +429,7 @@ export default function App() {
                 <option value="top-center">Top center</option>
               </select>
             </label>
-            <p className="control-note">머리 위에 포인터를 올리면 쓰다듬기에 반응합니다. 입력이 12초 이상 없으면 7가지 행동을 중복 없이 섞어 한 번씩 보여줍니다.</p>
+            <p className="control-note">머리 위에 포인터를 0.28초 머물면 완만한 ease-in-out으로 쓰다듬기 모션에 진입합니다. 입력이 12초 이상 없으면 7가지 행동을 중복 없이 섞어 한 번씩 보여줍니다.</p>
           </section>
 
           <section>
@@ -340,7 +464,7 @@ export default function App() {
 
       <footer>
         <span>GREUS CAT RIG · 2026</span>
-        <span>BREATH 5S · BLINK RANDOM 3–6S · LISTENING EARS RANDOM 2–5S · {IDLE_ACTIONS.length} IDLE ACTIONS</span>
+        <span>BREATH 5S · BLINK RANDOM 3–6S · LIVE MIC EAR RESPONSE · {IDLE_ACTIONS.length} IDLE ACTIONS</span>
       </footer>
     </main>
   );
