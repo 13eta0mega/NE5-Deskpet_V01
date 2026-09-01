@@ -18,17 +18,13 @@ const extractQuotedList = (name) => {
 
 const emotions = extractQuotedList("EMOTIONS");
 const idleActions = extractQuotedList("IDLE_ACTIONS");
-const huntMouthValues = source.match(/const HUNT_MOUTH = lineShape\(([^)]+)\);/)?.[1]
-  .split(",")
-  .map((value) => value.trim())
-  .filter(Boolean) ?? [];
 
-check(emotions.length === 27, `expected 27 emotions, found ${emotions.length}`);
+check(emotions.length === 26, `expected 26 emotions, found ${emotions.length}`);
 check(new Set(emotions).size === emotions.length, "emotion names must be unique");
 check(emotions.includes("smug"), "smug emotion is missing");
+check(!emotions.includes("hunting"), "legacy hunting emotion must be removed");
 check(idleActions.length === 7, `expected 7 idle actions, found ${idleActions.length}`);
 check(new Set(idleActions).size === idleActions.length, "idle action names must be unique");
-check(huntMouthValues.length === 14, `hunting mouth must keep two cubic segments, found ${huntMouthValues.length} control values`);
 
 check(source.includes("BLINK_DELAY_RANGE_MS = [3000, 6000]"), "blink delay must be 3–6 seconds");
 check(source.includes("LISTENING_EAR_DELAY_RANGE_MS = [2000, 5000]"), "listening ear delay must be 2–5 seconds");
@@ -67,6 +63,11 @@ check(source.includes('data-microphone-threshold={MICROPHONE_TRIGGER_THRESHOLD')
 check(source.includes('data-heart-kind="chubby"'), "emotion hearts need the rounded cute-heart artwork");
 check(source.includes('className="face-detail face-detail-proud"'), "proud star-eye highlights are missing");
 check(source.includes('className="effect effect-playful-star"'), "playful reference star is missing");
+check(source.includes('className="face-detail face-detail-sad"'), "sad tear must be anchored to the face");
+check(source.includes('className="tail-motion"'), "tail needs a nested motion layer for smooth state transitions");
+check(source.includes('className="butterfly-flight"'), "butterfly needs an independent flight layer");
+check(source.includes('className="butterfly-body"'), "butterfly body is missing");
+check(source.includes('emotion === "love" || emotion === "proud"'), "love and proud must preserve their eyes while petting");
 check(source.includes('className="foreground-paw foreground-paw-groom"'), "groom needs a foreground paw layer");
 check(!source.includes("clipPath={usesOmegaMask"), "mouth opening must not keep the transition-time clipping mask");
 
@@ -86,6 +87,12 @@ check(css.includes(".canvas-effects > .effect:not(.idle-effect)"), "petting must
 check(css.includes('[data-face-bridge="true"] .blink-eyelids'), "face bridge must render natural curved eyelids");
 check(css.includes('[data-emotion="thinking"] :is(.effect-thinking, .effect-thinking-hand)'), "thinking cloud and chin paw must be visible");
 check(css.includes('[data-emotion="affectionate"] .effect-affectionate'), "affectionate must have a distinct subtle heart cue");
+check(css.includes('[data-emotion="playful"] .effect-playful-star'), "playful star must animate outside the body rig");
+check(css.includes("cat-action-butterfly-eye-track"), "butterfly action must move the pupils with the target");
+check(css.includes("translate(224px, 78px)"), "butterfly flight must start to the right of the head");
+check(css.includes("translate(20px, 71px)"), "butterfly flight must end to the left of the head");
+check(!css.includes("cat-laugh-drop"), "laughing must not use side water drops");
+check(!css.includes('data-emotion="hunting"'), "hunting CSS must be removed");
 check(css.includes("transform-origin: 84px 98px"), "left ear pivot must stay buried inside the head");
 check(css.includes("transform-origin: 156px 98px"), "right ear pivot must stay buried inside the head");
 check(!/rig-ear-(?:left|right)[^\n]*translateY\(-/.test(css), "emotion ear poses must not pull the ears away from the head");
@@ -104,6 +111,7 @@ check(app.includes("마이크 입력 시작"), "microphone start/stop control is
 check(app.includes('searchParams.get("mic") === "1"'), "microphone QA capture route is missing");
 check(workflow.includes("feat/natural-petting-listening-mic-20260901"), "Pages workflow must deploy the microphone QA branch");
 check(workflow.includes("feat/emotion-idle-motion-polish-20260902"), "Pages workflow must deploy the current emotion polish branch");
+check(workflow.includes("feat/character-motion-clarity-polish-20260902"), "Pages workflow must deploy the character motion clarity branch");
 check(!app.includes("둥근 몸 하나. 스물여섯 가지 신호."), "obsolete lower marketing section must be removed");
 check(workflow.includes("feat/svg-motion-guide-implementation-20260901"), "Pages workflow must deploy the current QA branch");
 check(workflow.includes("github-pages-motion-qa"), "Pages feature branch must target the allowed motion QA environment");

@@ -24,10 +24,9 @@ const emotionLabel: Record<Emotion, { ko: string; en: string }> = {
   excited: { ko: "신남", en: "EXCITED" },
   affectionate: { ko: "애정", en: "AFFECTIONATE" },
   relaxed: { ko: "편안", en: "RELAXED" },
-  hunting: { ko: "사냥", en: "HUNTING" },
   startled: { ko: "깜짝", en: "STARTLED" },
   anxious: { ko: "불안", en: "ANXIOUS" },
-  annoyed: { ko: "짜증", en: "ANNOYED" },
+  annoyed: { ko: "정색", en: "DEADPAN" },
   angry: { ko: "분노", en: "ANGRY" },
   sad: { ko: "슬픔", en: "SAD" },
   scared: { ko: "공포", en: "SCARED" },
@@ -354,7 +353,7 @@ export default function App() {
         <aside className="control-panel">
           <div className="panel-title">
             <span>CAT ANIMATOR</span>
-            <b>v3.6</b>
+            <b>v3.7</b>
           </div>
 
           <section>
