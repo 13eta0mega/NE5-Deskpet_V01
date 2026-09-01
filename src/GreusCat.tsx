@@ -163,6 +163,7 @@ const chevronLineShape = (cx: number, cy: number, direction: 1 | -1, scale = 1):
 ];
 const CAT_MOUTH = lineShape(111.5, 139, 114, 143.5, 117, 145, 120, 139, 123, 145, 126, 143.5, 128.5, 139);
 const FROWN_MOUTH = lineShape(113, 147, 115, 143, 117, 139, 120, 139, 123, 139, 125, 143, 127, 147);
+const HUNT_MOUTH = lineShape(115, 142, 117.5, 141, 122.5, 141, 125, 142);
 const MOUTH_LINE_HIDDEN = lineShape(120, 141, 120, 141, 120, 141, 120, 141, 120, 141, 120, 141, 120, 141);
 // Dormant brows fold into the black eye fill, so no opacity swap is needed.
 const BROW_HIDDEN_LEFT = lineShape(103, 127, 103, 127, 103, 127, 103, 127);
@@ -193,14 +194,20 @@ function facePoseFor(emotion: Emotion): FacePose {
   let mouthOuter = CLOSED_MOUTH;
   let mouthInner = CLOSED_MOUTH;
 
-  if (["playful", "excited", "laughing"].includes(emotion)) {
+  if (emotion === "playful") {
+    rightEye = ellipseShape(137, 127, 0, 0);
+    rightEyeLine = chevronLineShape(137, 127, -1, .82);
+  } else if (["excited", "laughing"].includes(emotion)) {
     leftEye = ellipseShape(103, 127, 0, 0);
     rightEye = ellipseShape(137, 127, 0, 0);
     leftEyeLine = chevronLineShape(103, 127, 1);
     rightEyeLine = chevronLineShape(137, 127, -1);
-  } else if (["love", "affectionate"].includes(emotion)) {
+  } else if (emotion === "love") {
     leftEye = heartShape(103, 126.5, 5.25);
     rightEye = heartShape(137, 126.5, 5.25);
+  } else if (emotion === "affectionate") {
+    leftEye = crescentShape(103, 124, 14, 4.2, 0);
+    rightEye = crescentShape(137, 124, 14, 4.2, 0);
   } else if (emotion === "wink") {
     rightEye = ellipseShape(137, 127, 0, 0);
     rightEyeLine = chevronLineShape(137, 127, -1, .76);
@@ -208,8 +215,8 @@ function facePoseFor(emotion: Emotion): FacePose {
     leftEye = crescentShape(103, 124, 14, 4.2, 0);
     rightEye = crescentShape(137, 124, 14, 4.2, 0);
   } else if (emotion === "hunting") {
-    leftEye = ellipseShape(103, 128, 5.7, 2.25);
-    rightEye = ellipseShape(137, 128, 5.7, 2.25);
+    leftEye = ellipseShape(106, 127, 3.1, 5.15);
+    rightEye = ellipseShape(140, 127, 3.1, 5.15);
   } else if (["tired", "annoyed"].includes(emotion)) {
     leftEye = crescentShape(103, 125, 14, 4.8, .5);
     rightEye = crescentShape(137, 125, 14, 4.8, -.5);
@@ -232,9 +239,11 @@ function facePoseFor(emotion: Emotion): FacePose {
     rightBrow = lineShape(134, 120, 138, 120, 141, 122, 144, 123);
   }
 
-  if (["happy", "playful", "excited", "affectionate", "love", "laughing"].includes(emotion)) {
+  if (["happy", "playful", "excited", "love", "laughing"].includes(emotion)) {
     mouthOuter = HAPPY_MOUTH_OUTER;
     mouthInner = HAPPY_MOUTH_INNER;
+  } else if (emotion === "hunting") {
+    mouthLine = HUNT_MOUTH;
   } else if (emotion === "sleepy") {
     mouthLine = MOUTH_LINE_HIDDEN;
     mouthOuter = ellipseShape(120, 144, 4, 5);
@@ -255,7 +264,7 @@ function facePoseFor(emotion: Emotion): FacePose {
     mouthLine = MOUTH_LINE_HIDDEN;
     mouthOuter = ellipseShape(120, 145.5, 5.5, 3.5);
     mouthInner = ellipseShape(120, 146.4, 3.3, 1.8);
-  } else if (["sad", "confused", "disappointed", "angry", "hunting", "anxious", "annoyed", "thinking"].includes(emotion)) {
+  } else if (["sad", "confused", "disappointed", "angry", "anxious", "annoyed", "thinking"].includes(emotion)) {
     mouthLine = FROWN_MOUTH;
   }
 
@@ -292,6 +301,7 @@ type GreusCatProps = {
   idleActionDelayMs?: number;
   forceBlink?: boolean;
   onEmotionChange?: (emotion: Emotion) => void;
+  onEmotionChangeComplete?: (emotion: Emotion) => void;
   onIdleActionChange?: (action: IdleAction) => void;
 };
 
@@ -308,6 +318,41 @@ const EASING: Record<EasingPreset, string> = {
   bouncy: "cubic-bezier(.2, 1.22, .35, 1)",
   dreamy: "cubic-bezier(.37, 0, .63, 1)",
 };
+
+const EASING_BEZIER: Record<EasingPreset, readonly [number, number, number, number]> = {
+  "ease-in-out": [.45, 0, .2, 1],
+  snappy: [.2, .8, .2, 1],
+  bouncy: [.2, 1.22, .35, 1],
+  dreamy: [.37, 0, .63, 1],
+};
+
+function cubicBezierEase([x1, y1, x2, y2]: readonly [number, number, number, number], x: number) {
+  const sample = (a1: number, a2: number, t: number) => {
+    const inverse = 1 - t;
+    return 3 * inverse * inverse * t * a1 + 3 * inverse * t * t * a2 + t * t * t;
+  };
+  let lower = 0;
+  let upper = 1;
+  let t = x;
+  for (let index = 0; index < 12; index += 1) {
+    const estimate = sample(x1, x2, t);
+    if (Math.abs(estimate - x) < .0001) break;
+    if (estimate < x) lower = t;
+    else upper = t;
+    t = (lower + upper) / 2;
+  }
+  return sample(y1, y2, t);
+}
+
+type EyeFamily = "round" | "line" | "heart" | "crescent" | "focused";
+
+function eyeFamily(emotion: Emotion): EyeFamily {
+  if (emotion === "love") return "heart";
+  if (["playful", "excited", "laughing", "wink"].includes(emotion)) return "line";
+  if (["sleepy", "proud", "relaxed", "affectionate", "tired", "annoyed", "sad", "disappointed", "crying"].includes(emotion)) return "crescent";
+  if (emotion === "hunting") return "focused";
+  return "round";
+}
 
 const ANCHOR: Record<IdleAnchor, string> = {
   "bottom-center": "120px 211px",
@@ -373,6 +418,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       idleActionDelayMs = DEFAULT_IDLE_ACTION_DELAY_MS,
       forceBlink,
       onEmotionChange,
+      onEmotionChangeComplete,
       onIdleActionChange,
     },
     ref,
@@ -382,11 +428,16 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const [tailSlap, setTailSlap] = useState(false);
     const [earTwitch, setEarTwitch] = useState<"none" | "left" | "right" | "both">("none");
     const [petting, setPetting] = useState(false);
+    const [faceBridging, setFaceBridging] = useState(false);
     const [autoIdleAction, setAutoIdleAction] = useState<IdleAction>("none");
     const [nextBlinkDelayMs, setNextBlinkDelayMs] = useState(0);
     const [lastBlinkDurationMs, setLastBlinkDurationMs] = useState(0);
     const [nextEarDelayMs, setNextEarDelayMs] = useState(0);
     const currentState = useRef<Emotion>(emotion);
+    const currentTarget = useRef<Emotion>(emotion);
+    const transitionToken = useRef(0);
+    const transitionCompleteTimer = useRef(0);
+    const bridgeReleaseTimer = useRef(0);
     const autoIdleActionRef = useRef<IdleAction>("none");
     const idleActionBagRef = useRef<(typeof IDLE_ACTIONS)[number][]>([]);
     const initialFace = useRef(facePoseFor(emotion));
@@ -418,7 +469,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const activeIdleAction = idleAction ?? autoIdleAction;
     const canBlink = BLINKABLE_EMOTIONS.has(visualEmotion) && activeIdleAction === "none" && !petting;
     const renderedBlink = canBlink && (forceBlink ?? blinking);
-    const usesOmegaMask = isSpeaking || ["happy", "playful", "excited", "affectionate", "love", "laughing"].includes(visualEmotion);
+    const usesOmegaMask = isSpeaking || ["happy", "playful", "excited", "love", "laughing"].includes(visualEmotion);
     const handFill = coat === "calico" ? "var(--cat-hand)" : `url(#${handGradientId})`;
 
     const setAutomaticIdleAction = (next: IdleAction) => {
@@ -429,15 +480,44 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
 
     const transitionTo = (next: Emotion) => {
       if (autoIdleActionRef.current !== "none") setAutomaticIdleAction("none");
-      currentState.current = next;
+      const sourceFamily = eyeFamily(currentTarget.current);
+      const targetFamily = eyeFamily(next);
+      const shouldBridge = durationMs > 0 && sourceFamily !== targetFamily;
+      const token = ++transitionToken.current;
+      window.clearTimeout(transitionCompleteTimer.current);
+      window.clearTimeout(bridgeReleaseTimer.current);
+      setFaceBridging(shouldBridge);
+      if (shouldBridge) {
+        bridgeReleaseTimer.current = window.setTimeout(() => {
+          if (transitionToken.current === token) setFaceBridging(false);
+        }, durationMs * .55);
+      }
+      currentTarget.current = next;
       setVisualEmotion(next);
       onEmotionChange?.(next);
+      if (durationMs <= 0 || prefersReducedMotion()) {
+        currentState.current = next;
+        setFaceBridging(false);
+        onEmotionChangeComplete?.(next);
+      } else {
+        transitionCompleteTimer.current = window.setTimeout(() => {
+          if (transitionToken.current !== token) return;
+          currentState.current = next;
+          setFaceBridging(false);
+          onEmotionChangeComplete?.(next);
+        }, durationMs);
+      }
     };
 
-    useImperativeHandle(ref, () => ({ transitionTo }), [onEmotionChange, onIdleActionChange]);
+    useImperativeHandle(ref, () => ({ transitionTo }), [durationMs, onEmotionChange, onEmotionChangeComplete, onIdleActionChange]);
+
+    useEffect(() => () => {
+      window.clearTimeout(transitionCompleteTimer.current);
+      window.clearTimeout(bridgeReleaseTimer.current);
+    }, []);
 
     useEffect(() => {
-      if (emotion !== currentState.current) transitionTo(emotion);
+      if (emotion !== currentTarget.current) transitionTo(emotion);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [emotion]);
 
@@ -509,9 +589,15 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         mouthInnerPathRef.current?.setAttribute("d", cubicPath(pose.mouthInner));
       };
 
+      if (durationMs <= 0 || prefersReducedMotion()) {
+        liveFace.current = target;
+        applyFace(target);
+        return;
+      }
+
       const animateFace = (now: number) => {
-        const progress = Math.min(1, (now - startedAt) / Math.max(320, durationMs));
-        const eased = progress * progress * (3 - 2 * progress);
+        const progress = Math.min(1, (now - startedAt) / durationMs);
+        const eased = Math.max(0, Math.min(1, cubicBezierEase(EASING_BEZIER[easing], progress)));
         const next: FacePose = {
           leftEye: mixShape(start.leftEye, target.leftEye, eased),
           rightEye: mixShape(start.rightEye, target.rightEye, eased),
@@ -530,7 +616,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
 
       faceFrame.current = window.requestAnimationFrame(animateFace);
       return () => window.cancelAnimationFrame(faceFrame.current);
-    }, [visualEmotion, durationMs, isSpeaking]);
+    }, [visualEmotion, durationMs, easing, isSpeaking]);
 
     useEffect(() => {
       if (
@@ -673,9 +759,8 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
       };
 
       const handleActivity = () => {
-        clearTimers();
-        if (autoIdleActionRef.current !== "none") setAutomaticIdleAction("none");
-        scheduleAction(idleActionDelayMs);
+        window.clearTimeout(scheduleTimer);
+        if (autoIdleActionRef.current === "none") scheduleAction(idleActionDelayMs);
       };
 
       const passive = { passive: true } as const;
@@ -745,6 +830,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         data-coat={coat}
         data-speaking={isSpeaking ? "true" : "false"}
         data-blinking={renderedBlink ? "true" : "false"}
+        data-face-bridge={faceBridging ? "true" : "false"}
         data-blink-hold-ms={BLINK_HOLD_MS}
         data-last-blink-duration-ms={lastBlinkDurationMs || undefined}
         data-next-blink-ms={nextBlinkDelayMs || undefined}
@@ -1020,6 +1106,9 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
             <path className="heart heart-one" d="M197 100 C188 94 190 84 198 87 C203 78 216 83 214 93 C213 99 205 105 199 109 Z" />
             <path className="heart heart-two" d="M211 78 C204 73 206 65 212 68 C216 61 226 65 224 73 C223 78 217 83 212 86 Z" />
             <path className="heart heart-three" d="M184 81 C178 77 179 70 185 72 C188 66 197 69 196 76 C195 80 189 84 185 87 Z" />
+          </g>
+          <g className="effect effect-affectionate" fill="#ff6f91">
+            <path d="M199 104 C191 99 193 90 200 93 C204 85 215 89 213 98 C212 103 205 108 200 112 Z" />
           </g>
           <g className="effect idle-effect idle-effect-petting" fill="#ff5a86">
             <path className="pet-heart pet-heart-one" d="M196 103 C188 98 190 89 197 91 C201 83 212 87 211 96 C210 101 203 106 198 110 Z" />

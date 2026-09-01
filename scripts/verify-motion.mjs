@@ -44,6 +44,10 @@ check(source.includes("event.currentTarget.setPointerCapture"), "touch petting m
 check(source.includes('className="canvas-effects"'), "canvas-anchored emotion effects are missing");
 check(source.includes('fill={handFill}'), "coat-aware flat hand fill is missing");
 check(source.includes("data-idle-action={activeIdleAction}"), "idle action state must be observable on the SVG");
+check(source.includes("data-face-bridge={faceBridging"), "incompatible eye silhouettes must use a visible bridge pose");
+check(source.includes("cubicBezierEase(EASING_BEZIER[easing]"), "face morph must share the selected easing preset");
+check(source.includes("onEmotionChangeComplete"), "emotion transitions need a completion callback");
+check(source.includes('if (autoIdleActionRef.current === "none") scheduleAction'), "incidental activity must not cut off an active idle action");
 
 check(!css.includes("cat-listen-left"), "fixed left-ear listening loop must be removed");
 check(!css.includes("cat-listen-right"), "fixed right-ear listening loop must be removed");
@@ -53,6 +57,9 @@ check(css.includes('[data-blinking="true"] .blink-eyelids { opacity: 1; }'), "cu
 check(css.includes("-webkit-touch-callout: none"), "mobile touch callout must be disabled");
 check(css.includes("touch-action: pan-y"), "page-safe touch behavior is missing");
 check(css.includes(".canvas-effects > .effect:not(.idle-effect)"), "petting must replace, not stack, canvas emotion effects");
+check(css.includes('[data-face-bridge="true"] .blink-eyelids'), "face bridge must render natural curved eyelids");
+check(css.includes('[data-emotion="thinking"] :is(.effect-thinking, .effect-thinking-hand)'), "thinking cloud and chin paw must be visible");
+check(css.includes('[data-emotion="affectionate"] .effect-affectionate'), "affectionate must have a distinct subtle heart cue");
 for (const emotion of ["alert", "listening", "startled"]) {
   check(css.includes(`[data-emotion="${emotion}"] .morph-eye`), `${emotion} must target the live morph eyes`);
 }
@@ -63,7 +70,7 @@ for (const action of idleActions) {
 
 check(app.includes("04 · IDLE ACTIONS"), "idle-action preview controls are missing");
 check(!app.includes("둥근 몸 하나. 스물여섯 가지 신호."), "obsolete lower marketing section must be removed");
-check(workflow.includes("feat/interaction-emotion-polish-20260831"), "Pages workflow must deploy the current QA branch");
+check(workflow.includes("feat/svg-motion-guide-implementation-20260901"), "Pages workflow must deploy the current QA branch");
 check(workflow.includes("github-pages-motion-qa"), "Pages feature branch must target the allowed motion QA environment");
 
 if (failures.length) {
