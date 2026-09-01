@@ -48,6 +48,9 @@ check(source.includes("data-face-bridge={faceBridging"), "incompatible eye silho
 check(source.includes("cubicBezierEase(EASING_BEZIER[easing]"), "face morph must share the selected easing preset");
 check(source.includes("onEmotionChangeComplete"), "emotion transitions need a completion callback");
 check(source.includes('if (autoIdleActionRef.current === "none") scheduleAction'), "incidental activity must not cut off an active idle action");
+check(source.includes('className="ear-shell ear-shell-left"'), "left ear needs a deep shell overlap behind the head");
+check(source.includes('className="ear-inner-fill"'), "ear inner color needs a named fill that reaches the head seam");
+check(source.includes('data-heart-kind="chubby"'), "emotion hearts need the rounded cute-heart artwork");
 
 check(!css.includes("cat-listen-left"), "fixed left-ear listening loop must be removed");
 check(!css.includes("cat-listen-right"), "fixed right-ear listening loop must be removed");
@@ -60,6 +63,10 @@ check(css.includes(".canvas-effects > .effect:not(.idle-effect)"), "petting must
 check(css.includes('[data-face-bridge="true"] .blink-eyelids'), "face bridge must render natural curved eyelids");
 check(css.includes('[data-emotion="thinking"] :is(.effect-thinking, .effect-thinking-hand)'), "thinking cloud and chin paw must be visible");
 check(css.includes('[data-emotion="affectionate"] .effect-affectionate'), "affectionate must have a distinct subtle heart cue");
+check(css.includes("transform-origin: 84px 98px"), "left ear pivot must stay buried inside the head");
+check(css.includes("transform-origin: 156px 98px"), "right ear pivot must stay buried inside the head");
+check(!/rig-ear-(?:left|right)[^\n]*translateY\(-/.test(css), "emotion ear poses must not pull the ears away from the head");
+check(!css.includes("calc(var(--cat-ear-rest-y) -"), "ear twitch must use rotation/squash instead of upward detachment");
 for (const emotion of ["alert", "listening", "startled"]) {
   check(css.includes(`[data-emotion="${emotion}"] .morph-eye`), `${emotion} must target the live morph eyes`);
 }

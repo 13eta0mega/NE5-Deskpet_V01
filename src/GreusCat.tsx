@@ -463,6 +463,7 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
     const baseGradientId = `cat-base-gradient-${instanceId}`;
     const handGradientId = `cat-hand-gradient-${instanceId}`;
     const shadeGradientId = `cat-shade-gradient-${instanceId}`;
+    const heartGradientId = `cat-heart-gradient-${instanceId}`;
     const palette = coat === "custom" ? customPalette(customColor) : CAT_PALETTES[coat];
     const ratio = Math.max(.78, Math.min(1.08, bodyRatio));
     const level = Math.max(0, Math.min(1, speechLevel));
@@ -861,6 +862,11 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
             <stop offset="0" stopColor="var(--cat-base)" />
             <stop offset="1" stopColor="var(--cat-shade)" />
           </linearGradient>
+          <linearGradient id={heartGradientId} x1="184" y1="66" x2="218" y2="112" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#ff8fb3" />
+            <stop offset=".48" stopColor="#ff5f91" />
+            <stop offset="1" stopColor="#ff3e72" />
+          </linearGradient>
         </defs>
         <ellipse className="ground-shadow" cx="120" cy="222" rx="48" ry="6" fill="#000" opacity=".16" />
 
@@ -879,12 +885,12 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
           <g id="rig-body-ratio" data-rig-part="body-ratio" className="rig-part rig-body-ratio">
             <g id="rig-body-pose" data-rig-part="body-pose" className="rig-part rig-body-pose">
               <g id="rig-ear-left" data-rig-part="ear-left" className="rig-part rig-ear rig-ear-left">
-                <path d="M69 92 C68 76 70 52 79 40 C82 36 87 38 91 44 L111 71 C96 67 82 75 69 92 Z" fill={`url(#${baseGradientId})`} />
-                <g className="ear-inner ear-inner-left"><path d="M76 65 C78 57 81 49 85 45 C89 49 93 55 96 62 C89 60 82 61 76 65 Z" fill="var(--cat-ear)" /></g>
+                <path className="ear-shell ear-shell-left" d="M64 104 C64 82 67 55 78 40 C82 34 88 36 93 43 L116 77 C98 72 80 84 64 104 Z" fill={`url(#${baseGradientId})`} />
+                <g className="ear-inner ear-inner-left"><path className="ear-inner-fill" d="M73 85 C74 69 79 53 85 45 C88 43 93 50 97 58 C101 66 103 75 104 83 C93 77 82 78 73 85 Z" fill="var(--cat-ear)" /></g>
               </g>
               <g id="rig-ear-right" data-rig-part="ear-right" className="rig-part rig-ear rig-ear-right">
-                <path d="M129 71 L149 44 C153 38 158 36 161 40 C170 52 172 76 171 92 C158 75 144 67 129 71 Z" fill={`url(#${baseGradientId})`} />
-                <g className="ear-inner ear-inner-right"><path d="M144 62 C147 55 151 49 155 45 C159 49 162 57 164 65 C158 61 151 60 144 62 Z" fill="var(--cat-ear)" /></g>
+                <path className="ear-shell ear-shell-right" d="M124 77 L147 43 C152 36 158 34 162 40 C173 55 176 82 176 104 C160 84 142 72 124 77 Z" fill={`url(#${baseGradientId})`} />
+                <g className="ear-inner ear-inner-right"><path className="ear-inner-fill" d="M136 83 C137 75 139 66 143 58 C147 50 152 43 155 45 C161 53 166 69 167 85 C158 78 147 77 136 83 Z" fill="var(--cat-ear)" /></g>
               </g>
 
               <g id="rig-body" data-rig-part="body" className="rig-part rig-body">
@@ -1102,18 +1108,39 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
             <path className="laugh-drop laugh-drop-left" d="M41 104 C37 110 38 116 41 118 C45 116 45 110 41 104 Z" />
             <path className="laugh-drop laugh-drop-right" d="M199 104 C195 110 196 116 199 118 C203 116 203 110 199 104 Z" />
           </g>
-          <g className="effect effect-love" fill="#ff4778">
-            <path className="heart heart-one" d="M197 100 C188 94 190 84 198 87 C203 78 216 83 214 93 C213 99 205 105 199 109 Z" />
-            <path className="heart heart-two" d="M211 78 C204 73 206 65 212 68 C216 61 226 65 224 73 C223 78 217 83 212 86 Z" />
-            <path className="heart heart-three" d="M184 81 C178 77 179 70 185 72 C188 66 197 69 196 76 C195 80 189 84 185 87 Z" />
+          <g className="effect effect-love cute-heart-effect" fill={`url(#${heartGradientId})`} stroke="#ff326c" strokeWidth="1.1" strokeLinejoin="round">
+            <g className="heart heart-one" data-heart-kind="chubby">
+              <path d="M198 109 C193 105 186 99 186 91 C186 84 191 80 197 80 C201 80 204 82 207 86 C210 82 213 80 217 80 C223 80 228 84 228 91 C228 100 219 107 207 114 C203 112 201 111 198 109 Z" />
+              <ellipse className="heart-shine" cx="196" cy="87" rx="2.5" ry="1.7" fill="#fff" stroke="none" transform="rotate(-26 196 87)" />
+            </g>
+            <g className="heart heart-two" data-heart-kind="chubby">
+              <path d="M209 83 C205 80 201 76 201 71 C201 66 205 63 209 63 C212 63 214 65 216 68 C218 65 221 63 224 63 C229 63 232 66 232 71 C232 77 226 82 216 88 C213 86 211 85 209 83 Z" />
+              <ellipse className="heart-shine" cx="208.5" cy="68.8" rx="1.7" ry="1.1" fill="#fff" stroke="none" transform="rotate(-24 208.5 68.8)" />
+            </g>
+            <g className="heart heart-three" data-heart-kind="chubby">
+              <path d="M170 79 C166 76 163 72 163 68 C163 63 167 60 171 60 C174 60 176 62 178 65 C180 62 182 60 185 60 C190 60 193 63 193 68 C193 74 187 78 178 84 C175 82 172 81 170 79 Z" />
+              <ellipse className="heart-shine" cx="170.2" cy="65.5" rx="1.6" ry="1" fill="#fff" stroke="none" transform="rotate(-24 170.2 65.5)" />
+            </g>
           </g>
-          <g className="effect effect-affectionate" fill="#ff6f91">
-            <path d="M199 104 C191 99 193 90 200 93 C204 85 215 89 213 98 C212 103 205 108 200 112 Z" />
+          <g className="effect effect-affectionate cute-heart-effect" fill={`url(#${heartGradientId})`} stroke="#ff4678" strokeWidth="1" strokeLinejoin="round">
+            <g className="heart affectionate-heart" data-heart-kind="chubby">
+              <path d="M197 108 C193 105 188 100 188 94 C188 88 192 85 197 85 C201 85 203 87 205 90 C207 87 210 85 213 85 C219 85 222 89 222 94 C222 101 215 107 205 113 C202 111 199 110 197 108 Z" />
+              <ellipse className="heart-shine" cx="196.7" cy="91.2" rx="2" ry="1.25" fill="#fff" stroke="none" transform="rotate(-25 196.7 91.2)" />
+            </g>
           </g>
-          <g className="effect idle-effect idle-effect-petting" fill="#ff5a86">
-            <path className="pet-heart pet-heart-one" d="M196 103 C188 98 190 89 197 91 C201 83 212 87 211 96 C210 101 203 106 198 110 Z" />
-            <path className="pet-heart pet-heart-two" d="M211 82 C205 78 206 70 212 72 C216 66 225 69 224 76 C223 81 217 85 212 88 Z" />
-            <path className="pet-heart pet-heart-three" d="M184 84 C179 81 180 74 185 76 C188 71 196 74 195 80 C194 84 189 87 185 90 Z" />
+          <g className="effect idle-effect idle-effect-petting cute-heart-effect" fill={`url(#${heartGradientId})`} stroke="#ff326c" strokeWidth="1" strokeLinejoin="round">
+            <g className="pet-heart pet-heart-one" data-heart-kind="chubby">
+              <path d="M194 105 C190 102 186 98 186 93 C186 87 190 84 195 84 C198 84 201 86 203 89 C205 86 208 84 211 84 C216 84 220 87 220 93 C220 100 213 105 203 111 C199 109 197 107 194 105 Z" />
+              <ellipse className="heart-shine" cx="194.5" cy="90" rx="1.9" ry="1.2" fill="#fff" stroke="none" transform="rotate(-25 194.5 90)" />
+            </g>
+            <g className="pet-heart pet-heart-two" data-heart-kind="chubby">
+              <path d="M209 83 C205 80 202 77 202 72 C202 67 206 64 210 64 C213 64 215 66 217 69 C219 66 221 64 224 64 C229 64 232 67 232 72 C232 78 226 83 217 88 C214 86 211 85 209 83 Z" />
+              <ellipse className="heart-shine" cx="209.3" cy="69.8" rx="1.5" ry="1" fill="#fff" stroke="none" transform="rotate(-24 209.3 69.8)" />
+            </g>
+            <g className="pet-heart pet-heart-three" data-heart-kind="chubby">
+              <path d="M169 82 C166 79 163 76 163 72 C163 67 166 64 170 64 C173 64 175 66 177 68 C179 66 181 64 184 64 C188 64 191 67 191 72 C191 77 186 81 177 86 C174 84 171 83 169 82 Z" />
+              <ellipse className="heart-shine" cx="169.5" cy="69.5" rx="1.4" ry=".9" fill="#fff" stroke="none" transform="rotate(-24 169.5 69.5)" />
+            </g>
           </g>
         </g>
 
