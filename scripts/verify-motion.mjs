@@ -61,6 +61,8 @@ check(source.includes("MICROPHONE_TRIGGER_THRESHOLD = .18"), "microphone ear twi
 check(source.includes("microphoneLevelRef.current >= MICROPHONE_TRIGGER_THRESHOLD"), "microphone sampling must gate ear twitches by voice level");
 check(source.includes('data-microphone-threshold={MICROPHONE_TRIGGER_THRESHOLD'), "microphone threshold must be observable on the SVG");
 check(source.includes('id={speakingMouthClipId}'), "speaking mouth needs a lower-lip clip path");
+check(source.includes('M109 139.35 L111.5 139.35 C114 140.7 117 141.15 120 139.35 C123 141.15 126 140.7 128.5 139.35'), "speaking mouth clip must follow the original omega lip contour");
+check(!source.includes('<rect x="109" y="139.2" width="22" height="19"'), "speaking mouth must not use a rectangular clip that exposes the inner fill above the omega lip");
 check(source.includes('clipPath={isSpeaking && activeIdleAction !== "yawn" ? `url(#${speakingMouthClipId})`'), "speaking mouth clip must activate only while talking outside yawn");
 check(source.includes('"--cat-mouth-soft-y"'), "speech openness must control the soft mouth position");
 check(source.includes('data-heart-kind="chubby"'), "emotion hearts need the rounded cute-heart artwork");

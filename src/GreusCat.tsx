@@ -1042,7 +1042,8 @@ export const GreusCat = forwardRef<GreusCatHandle, GreusCatProps>(
         <defs>
           <clipPath id={clipId}><path d={BODY} /></clipPath>
           <clipPath id={speakingMouthClipId}>
-            <rect x="109" y="139.2" width="22" height="19" rx="1.5" />
+            {/* Follow the original omega lip so the inner mouth can never leak above it. */}
+            <path d="M109 139.35 L111.5 139.35 C114 140.7 117 141.15 120 139.35 C123 141.15 126 140.7 128.5 139.35 L131 139.35 L131 160 L109 160 Z" />
           </clipPath>
           <linearGradient id={baseGradientId} x1="120" y1="46" x2="120" y2="211" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="var(--cat-base)" />
